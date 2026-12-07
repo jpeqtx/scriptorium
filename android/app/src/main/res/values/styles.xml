@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- White window background: on Android 12+ the system splash
+         screen shows the launcher icon on this background, briefly,
+         with no added delay (the silent-resume principle stands). -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+    <!-- Item 176: the launcher activity starts in this theme so the
+         wordmark splash is the window background during cold start;
+         HomeActivity swaps back to AppTheme in onCreate before any
+         content is built. -->
+    <style name="SplashTheme" parent="@style/AppTheme">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+</resources>

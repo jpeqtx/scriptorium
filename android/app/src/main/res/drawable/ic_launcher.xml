@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SCRIPTORIUM launcher icon: an open book with an upward arrow,
+     redrawn as a vector from the approved design (simple line work,
+     black on white, matching the two-value E-Ink design). The wordmark
+     is not part of the icon; it would be illegible at launcher size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M0,0 H108 V108 H0 Z"
+        android:fillColor="#FFFFFF" />
+    <group>
+        <path
+            android:pathData="M54,37 C44,30 34,27 25,29 L25,70 C34,68 44,71 54,78"
+            android:strokeColor="#000000"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M54,37 C64,30 74,27 83,29 L83,70 C74,68 64,71 54,78"
+            android:strokeColor="#000000"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M54,34 L54,78"
+            android:strokeColor="#000000"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M54,32 L54,16 M47.5,22.5 L54,14.5 L60.5,22.5"
+            android:strokeColor="#000000"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M31,41 C37,39.5 43,40.5 48,43 M31,51 C37,49.5 43,50.5 48,53 M31,61 C37,59.5 43,60.5 48,63"
+            android:strokeColor="#000000"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M77,41 C71,39.5 65,40.5 60,43 M77,51 C71,49.5 65,50.5 60,53 M77,61 C71,59.5 65,60.5 60,63"
+            android:strokeColor="#000000"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M22,85 C38,93 70,93 86,85"
+            android:strokeColor="#000000"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+    </group>
+</vector>
