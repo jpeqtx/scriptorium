@@ -1,0 +1,4 @@
+namespace vwe {
+  string core_version();
+  u64 count_chars(string text);
+};
