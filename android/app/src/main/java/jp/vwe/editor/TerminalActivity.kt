@@ -2,6 +2,7 @@ package jp.vwe.editor
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
@@ -132,6 +133,7 @@ class TerminalActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TerminalHub.bind(this)
         loadSettings()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1707,6 +1709,17 @@ object TerminalHub {
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private var appContext: Context? = null
+
+    fun bind(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    /** Sessions still holding a connection (or still
+     *  establishing one): the foreground service keeps
+     *  the process alive for these (item 215). */
+    fun anyAlive(): Boolean = sessions.any { !it.ended }
+
     fun active(): TermSession? = sessions.getOrNull(activeIndex)
 
     /** The session shown in the lower pane in 2画面
@@ -1722,7 +1735,10 @@ object TerminalHub {
     }
 
     fun notifyUi() {
-        mainHandler.post { uiListener?.invoke() }
+        mainHandler.post {
+            MonitorService.syncKeepAlive(appContext)
+            uiListener?.invoke()
+        }
     }
 
     /** A label not already taken by a live session:
@@ -1789,6 +1805,13 @@ object TerminalHub {
 class TermSession(val label: String, val mode: String) {
 
     @Volatile var statusText = "未接続"
+
+    /** True once this session's connection is over —
+     *  ended by 切断， dropped by the far end, or never
+     *  established. The foreground service holds the
+     *  process for sessions that are not ended
+     *  (item 215). */
+    @Volatile var ended = false
 
     private var session: Session? = null
     private var channel: ChannelShell? = null
@@ -1924,6 +1947,7 @@ class TermSession(val label: String, val mode: String) {
                 notifyUi()
                 readLoop(InputStreamReader(p.inputStream, Charsets.UTF_8))
             } catch (e: Exception) {
+                ended = true
                 statusText = "起動できません: ${e.message}"
                 notifyUi()
             }
@@ -1976,6 +2000,7 @@ class TermSession(val label: String, val mode: String) {
                 if (fp.isNotEmpty() && knownFingerprint.isNotEmpty() && fp != knownFingerprint) {
                     try { s.disconnect() } catch (e: Exception) {
                     }
+                    ended = true
                     statusText = "ホスト鍵が前回と違います（接続を中止しました）"
                     note(
                         "（ホスト鍵の指紋が前回接続時と異なります: $fp。" +
@@ -2025,6 +2050,7 @@ class TermSession(val label: String, val mode: String) {
                     readLoop(reader)
                 }
             } catch (e: Exception) {
+                ended = true
                 statusText = "接続できません: ${e.message}"
                 notifyUi()
             }
@@ -2058,6 +2084,7 @@ class TermSession(val label: String, val mode: String) {
                 ) { response -> writeTelnet(response) }
                 readLoop(InputStreamReader(filtered, Charsets.UTF_8))
             } catch (e: Exception) {
+                ended = true
                 statusText = "接続できません: ${e.message}"
                 notifyUi()
             }
@@ -2084,6 +2111,7 @@ class TermSession(val label: String, val mode: String) {
     }
 
     fun disconnect() {
+        ended = true
         generation++
         try { channel?.disconnect() } catch (e: Exception) {
         }
@@ -2129,6 +2157,7 @@ class TermSession(val label: String, val mode: String) {
         // A stale loop (this session was disconnected on
         // purpose) leaves quietly.
         if (gen == generation) {
+            ended = true
             statusText = "切断されました"
             note("\n（切断されました）\n")
             notifyUi()

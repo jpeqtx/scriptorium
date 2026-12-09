@@ -911,8 +911,16 @@ object SerialHub {
     }
 
     fun notifyUi() {
-        mainHandler.post { uiListener?.invoke() }
+        mainHandler.post {
+            MonitorService.syncKeepAlive(appContext)
+            uiListener?.invoke()
+        }
     }
+
+    /** Any session with its port still open: the
+     *  foreground service keeps the process alive
+     *  for these (item 215). */
+    fun anyOpen(): Boolean = sessions.any { it.connected }
 
     val connected: Boolean get() = active()?.connected == true
 

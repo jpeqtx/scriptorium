@@ -1113,6 +1113,13 @@ class MonitorService : Service() {
         // If the process was killed and the system restarted
         // this service, resume whatever was being monitored.
         MonitorHub.restoreActive(this)
+        // A sticky restart with nothing left to hold —
+        // every connection was ended before the process
+        // died — must not linger as an empty service.
+        if (!anyConnectionAlive()) {
+            try { stopSelf() } catch (e: Exception) {
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -1141,19 +1148,34 @@ class MonitorService : Service() {
         // The notification is about monitoring; tapping it
         // lands on the monitor screen, not Home (audit
         // 2026-11-28).
+        val monitorActive = MonitorHub.sessions.values.filter { it.wantConnected }
+        val termAlive = TerminalHub.sessions.filter { !it.ended }
+        val serialOpen = SerialHub.sessions.filter { it.connected }
+        val target = when {
+            monitorActive.isNotEmpty() -> MonitorActivity::class.java
+            termAlive.isNotEmpty() -> TerminalActivity::class.java
+            else -> SerialActivity::class.java
+        }
         val open = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MonitorActivity::class.java),
+            Intent(this, target),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val active = MonitorHub.sessions.values.filter { it.wantConnected }
-        val text = if (active.isEmpty()) {
-            "監視待機中"
+        val parts = mutableListOf<String>()
+        parts += monitorActive.map { s ->
+            val state = if (s.connected) "接続中" else "再接続待ち"
+            "${s.title} $state 受信${s.messageCount}件"
+        }
+        parts += termAlive.map { s ->
+            "ターミナル ${s.label} " +
+                if (s.isConnected()) "接続中" else "接続しています"
+        }
+        parts += serialOpen.map { s -> "シリアル ${s.deviceName} 接続中" }
+        val text = if (parts.isEmpty()) "待機中" else parts.joinToString(" / ")
+        val title = if (monitorActive.isNotEmpty()) {
+            "SCRIPTORIUM 監視中"
         } else {
-            active.joinToString(" / ") { s ->
-                val state = if (s.connected) "接続中" else "再接続待ち"
-                "${s.title} $state 受信${s.messageCount}件"
-            }
+            "SCRIPTORIUM 接続中"
         }
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
@@ -1162,7 +1184,7 @@ class MonitorService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("SCRIPTORIUM 監視中")
+            .setContentTitle(title)
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentIntent(open)
@@ -1185,8 +1207,32 @@ class MonitorService : Service() {
             }
         }
 
+        /** Any connection this service exists to hold:
+         *  monitoring (MQTT / Meshtastic), terminal or
+         *  serial. The service runs while at least one
+         *  is alive and stops when the last one ends —
+         *  connections live until their 切断 is pressed,
+         *  not until the app leaves the foreground
+         *  (item 215). */
+        fun anyConnectionAlive(): Boolean =
+            MonitorHub.anyActive() || TerminalHub.anyAlive() ||
+                SerialHub.anyOpen()
+
+        /** Called by the terminal and serial hubs when
+         *  their connection state changes: start holding
+         *  if anything is alive, stop when nothing is. */
+        fun syncKeepAlive(context: Context?) {
+            val ctx = context ?: return
+            if (anyConnectionAlive()) {
+                start(ctx)
+                refreshNotification()
+            } else {
+                stopIfIdle(ctx)
+            }
+        }
+
         fun stopIfIdle(context: Context) {
-            if (!MonitorHub.anyActive()) {
+            if (!anyConnectionAlive()) {
                 try {
                     context.stopService(Intent(context, MonitorService::class.java))
                 } catch (e: Exception) {
