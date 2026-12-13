@@ -81,6 +81,144 @@ object EbookFormats {
         }
     }
 
+    /** Cover image bytes for the shelf (YNGMT,
+     *  2026-12-14): the book's named cover where the
+     *  format has one, else the first image. PDF covers
+     *  are rendered by the activity. Null when there is
+     *  no cover to show. */
+    fun coverBytes(file: File): ByteArray? {
+        return try {
+            when (file.extension.lowercase()) {
+                "epub" -> EpubBook.coverBytes(file)
+                "cbz", "zip" -> zipCover(file)
+                "docx" -> docxCover(file)
+                "fb2" -> fb2Cover(file)
+                "mobi", "azw", "azw3", "prc" -> mobiCover(file)
+                else -> null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun zipEntryBytes(zip: ZipFile, name: String): ByteArray? {
+        val entry = zip.getEntry(name) ?: return null
+        return zip.getInputStream(entry).use { it.readBytes() }
+    }
+
+    private fun zipCover(file: File): ByteArray? {
+        val zip = ZipFile(file)
+        try {
+            val names = zip.entries().asSequence()
+                .filter { !it.isDirectory }
+                .map { it.name }
+                .toList()
+            // A bundled EPUB inside the zip names its own
+            // cover; otherwise the first image stands.
+            val images = names.filter {
+                it.substringAfterLast('.').lowercase() in imageExts
+            }.sortedWith(naturalOrder)
+            val coverNamed = images.firstOrNull {
+                it.substringAfterLast('/').substringBeforeLast('.')
+                    .lowercase().contains("cover")
+            }
+            val pick = coverNamed ?: images.firstOrNull() ?: return null
+            return zipEntryBytes(zip, pick)
+        } finally {
+            try { zip.close() } catch (e: Exception) { }
+        }
+    }
+
+    private fun docxCover(file: File): ByteArray? {
+        val zip = ZipFile(file)
+        try {
+            zipEntryBytes(zip, "docProps/thumbnail.jpeg")?.let { return it }
+            val media = zip.entries().asSequence()
+                .filter {
+                    !it.isDirectory && it.name.startsWith("word/media/") &&
+                        it.name.substringAfterLast('.').lowercase() in imageExts
+                }
+                .map { it.name }
+                .sortedWith(naturalOrder)
+                .toList()
+            val pick = media.firstOrNull() ?: return null
+            return zipEntryBytes(zip, pick)
+        } finally {
+            try { zip.close() } catch (e: Exception) { }
+        }
+    }
+
+    private fun fb2Cover(file: File): ByteArray? {
+        val text = String(file.readBytes(), Charsets.UTF_8)
+        val coverId = Regex(
+            "(?is)<coverpage>.*?<image[^>]+(?:href|xlink:href)=\"#([^\"]+)\""
+        ).find(text)?.groupValues?.get(1) ?: return null
+        val binary = Regex(
+            "(?is)<binary[^>]+id=\"" + Regex.escape(coverId) +
+                "\"[^>]*>(.*?)</binary>"
+        ).find(text)?.groupValues?.get(1) ?: return null
+        return Base64.decode(binary.replace(Regex("\\s"), ""), Base64.DEFAULT)
+    }
+
+    private fun mobiCover(file: File): ByteArray? {
+        val data = file.readBytes()
+        if (data.size < 78) return null
+        fun u16(off: Int): Int =
+            ((data[off].toInt() and 0xFF) shl 8) or (data[off + 1].toInt() and 0xFF)
+        fun u32(off: Int): Long =
+            ((data[off].toLong() and 0xFF) shl 24) or
+                ((data[off + 1].toLong() and 0xFF) shl 16) or
+                ((data[off + 2].toLong() and 0xFF) shl 8) or
+                (data[off + 3].toLong() and 0xFF)
+        val recordCount = u16(76)
+        if (recordCount < 2 || 78 + recordCount * 8 > data.size) return null
+        val offsets = (0 until recordCount).map { u32(78 + it * 8).toInt() }
+        fun record(n: Int): ByteArray {
+            if (n !in 0 until recordCount) return ByteArray(0)
+            val start = offsets[n]
+            val end = if (n + 1 < recordCount) offsets[n + 1] else data.size
+            if (start < 0 || start >= data.size || end < start) return ByteArray(0)
+            return data.copyOfRange(start, minOf(end, data.size))
+        }
+        val rec0 = record(0)
+        if (rec0.size < 132 ||
+            String(rec0, 16, 4, Charsets.US_ASCII) != "MOBI"
+        ) return null
+        fun r32(off: Int): Long =
+            ((rec0[off].toLong() and 0xFF) shl 24) or
+                ((rec0[off + 1].toLong() and 0xFF) shl 16) or
+                ((rec0[off + 2].toLong() and 0xFF) shl 8) or
+                (rec0[off + 3].toLong() and 0xFF)
+        val firstImage = r32(108).toInt()
+        // EXTH 201 is the cover image index among the
+        // image records; without it the first image stands.
+        var coverIndex = 0
+        val exthFlags = r32(128).toInt()
+        val mobiHeaderLength = r32(20).toInt()
+        if (exthFlags and 0x40 != 0) {
+            val exthStart = 16 + mobiHeaderLength
+            if (exthStart + 12 <= rec0.size &&
+                String(rec0, exthStart, 4, Charsets.US_ASCII) == "EXTH"
+            ) {
+                val count = r32(exthStart + 8).toInt()
+                var pos = exthStart + 12
+                repeat(count) {
+                    if (pos + 8 > rec0.size) return@repeat
+                    val type = r32(pos).toInt()
+                    val len = r32(pos + 4).toInt()
+                    if (len < 8 || pos + len > rec0.size) return@repeat
+                    if (type == 201 && len >= 12) {
+                        coverIndex = r32(pos + 8).toInt()
+                    }
+                    pos += len
+                }
+            }
+        }
+        if (firstImage !in 1 until recordCount) return null
+        val rec = record(firstImage + coverIndex)
+        return if (rec.size > 4) rec else null
+    }
+
     private fun titleOfHtml(file: File): String {
         val text = try {
             String(file.readBytes().take(8192).toByteArray(), Charsets.UTF_8)

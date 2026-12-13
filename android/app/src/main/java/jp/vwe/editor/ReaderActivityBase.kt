@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -74,6 +75,9 @@ abstract class ReaderActivityBase : Activity() {
     private var imagePage = 0
     private var imageTitle = ""
     private lateinit var imageView: ImageView
+    private val coverCache = mutableMapOf<String, Bitmap>()
+    private val coverMiss = mutableSetOf<String>()
+
     private var imageScale = 1f
     private var imageTx = 0f
     private var imageTy = 0f
@@ -151,9 +155,7 @@ abstract class ReaderActivityBase : Activity() {
         if (recents.isNotEmpty()) {
             content.addView(Ui.sectionBand(this, "最近読んだ本"))
             for ((file, title) in recents) {
-                content.addView(Ui.actionButton(this, title).apply {
-                    setOnClickListener { openFile(file) }
-                })
+                content.addView(coverRow(file, title, file.name))
             }
         }
         val files = shelfDir().listFiles()
@@ -169,8 +171,7 @@ abstract class ReaderActivityBase : Activity() {
             ))
         }
         for (file in files) {
-            content.addView(Ui.actionButton(this, file.name).apply {
-                setOnClickListener { openFile(file) }
+            content.addView(coverRow(file, file.name, null).apply {
                 setOnLongClickListener {
                     AlertDialog.Builder(this@ReaderActivityBase)
                         .setTitle(file.name)
@@ -185,6 +186,140 @@ abstract class ReaderActivityBase : Activity() {
                 }
             })
         }
+    }
+
+    /** One shelf row: the book's cover, its title, and
+     *  the file name under it (YNGMT, 2026-12-14).
+     *  Covers load off the UI thread; a book with no
+     *  cover shows a framed title card instead. */
+    private fun coverRow(file: File, title: String, subtitle: String?): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            isClickable = true
+            setOnClickListener { openFile(file) }
+        }
+        val coverBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.BLACK)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(56), dp(80))
+        }
+        val placeholder = TextView(this).apply {
+            text = title.take(6)
+            textSize = 11f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        coverBox.addView(placeholder)
+        row.addView(coverBox)
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        texts.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTextColor(Color.BLACK)
+        })
+        if (!subtitle.isNullOrEmpty() && subtitle != title) {
+            texts.addView(TextView(this).apply {
+                text = subtitle
+                textSize = 13f
+                setTextColor(Color.rgb(0x77, 0x77, 0x77))
+            })
+        }
+        row.addView(texts)
+        val key = "${file.absolutePath}|${file.lastModified()}"
+        val cached = coverCache[key]
+        if (cached != null) {
+            showCover(coverBox, cached)
+        } else if (key !in coverMiss) {
+            Thread {
+                val bitmap = loadCover(file)
+                runOnUiThread {
+                    if (bitmap != null) {
+                        coverCache[key] = bitmap
+                        showCover(coverBox, bitmap)
+                    } else {
+                        coverMiss.add(key)
+                    }
+                }
+            }.start()
+        }
+        return row
+    }
+
+    private fun showCover(box: LinearLayout, bitmap: Bitmap) {
+        box.removeAllViews()
+        box.addView(ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        })
+    }
+
+    private fun loadCover(file: File): Bitmap? {
+        return try {
+            if (file.extension.lowercase() == "pdf") {
+                val fd = ParcelFileDescriptor.open(
+                    file, ParcelFileDescriptor.MODE_READ_ONLY
+                )
+                try {
+                    val renderer = PdfRenderer(fd)
+                    try {
+                        if (renderer.pageCount == 0) return null
+                        val page = renderer.openPage(0)
+                        try {
+                            val w = dp(112)
+                            val h = (w.toFloat() * page.height / page.width)
+                                .toInt().coerceIn(1, dp(320))
+                            val bitmap = Bitmap.createBitmap(
+                                w, h, Bitmap.Config.ARGB_8888
+                            )
+                            bitmap.eraseColor(Color.WHITE)
+                            page.render(
+                                bitmap, null, null,
+                                PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
+                            )
+                            bitmap
+                        } finally {
+                            page.close()
+                        }
+                    } finally {
+                        renderer.close()
+                    }
+                } finally {
+                    fd.close()
+                }
+            } else {
+                val bytes = EbookFormats.coverBytes(file) ?: return null
+                decodeCover(bytes)
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun decodeCover(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= dp(112)) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     }
 
     private fun pickFile() {
@@ -220,6 +355,7 @@ abstract class ReaderActivityBase : Activity() {
                         dest.outputStream().use { input.copyTo(it) }
                     }
                     settings.fontSpec = "file:${dest.name}"
+                    settings.followBookFont = false
                     reloadDoc()
                 } catch (e: Exception) {
                     Toast.makeText(this, "フォントを取り込めませんでした", Toast.LENGTH_SHORT).show()
@@ -324,6 +460,9 @@ abstract class ReaderActivityBase : Activity() {
                     setOnClickListener { showSettings() }
                 })
             }
+            addView(Ui.barButton(this@ReaderActivityBase, "しおり").apply {
+                setOnClickListener { showBookmarks() }
+            })
             addView(Ui.barButton(this@ReaderActivityBase, "一覧").apply {
                 setOnClickListener { savePosition(); showShelf() }
             })
@@ -664,6 +803,155 @@ abstract class ReaderActivityBase : Activity() {
             .show()
     }
 
+    // ---- Bookmarks ------------------------------------------
+    // The reader's own bookmarks, beside the automatic
+    // position memory: insert at the current page, jump
+    // back, remove. Stored per book, in the container's
+    // settings area like positions.
+
+    private class Bookmark(
+        val doc: Int,
+        val fraction: Double,
+        val label: String,
+        val time: Long
+    )
+
+    private fun bookmarksStore(): Prefs.Store =
+        Prefs.named(this, "reader_bookmarks")
+
+    private fun loadBookmarks(file: File): MutableList<Bookmark> {
+        val raw = bookmarksStore().getString("json", null)
+        val json = try {
+            if (raw.isNullOrEmpty()) JSONObject() else JSONObject(raw)
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        val arr = json.optJSONArray("$mode|${file.absolutePath}")
+            ?: return mutableListOf()
+        val out = mutableListOf<Bookmark>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                Bookmark(
+                    o.optInt("doc", 0),
+                    o.optDouble("fraction", 0.0),
+                    o.optString("label", ""),
+                    o.optLong("time", 0)
+                )
+            )
+        }
+        return out
+    }
+
+    private fun saveBookmarks(file: File, marks: List<Bookmark>) {
+        val raw = bookmarksStore().getString("json", null)
+        val json = try {
+            if (raw.isNullOrEmpty()) JSONObject() else JSONObject(raw)
+        } catch (e: Exception) {
+            JSONObject()
+        }
+        val arr = JSONArray()
+        for (m in marks) {
+            arr.put(
+                JSONObject()
+                    .put("doc", m.doc)
+                    .put("fraction", m.fraction)
+                    .put("label", m.label)
+                    .put("time", m.time)
+            )
+        }
+        json.put("$mode|${file.absolutePath}", arr)
+        bookmarksStore().edit().putString("json", json.toString()).apply()
+    }
+
+    private fun currentBookmarkLabel(): String {
+        val b = book
+        val date = java.text.SimpleDateFormat(
+            "M/d HH:mm", java.util.Locale.JAPAN
+        ).format(java.util.Date())
+        return if (b != null) {
+            val chapter = b.toc.lastOrNull { it.doc <= docIndex }?.label
+            val where = if (b.docCount > 1) {
+                "${docIndex + 1}/${b.docCount}章 ${page + 1}/$pages"
+            } else {
+                "${page + 1}/$pages"
+            }
+            if (!chapter.isNullOrEmpty()) "$chapter（$where） $date"
+            else "$where $date"
+        } else {
+            "${imagePage + 1}ページ $date"
+        }
+    }
+
+    private fun showBookmarks() {
+        val file = bookFile ?: return
+        val marks = loadBookmarks(file)
+        val items = mutableListOf("ここにしおりを挟む")
+        items.addAll(marks.map { it.label })
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("しおり")
+            .setItems(items.toTypedArray()) { _, which ->
+                if (which == 0) {
+                    val mark = if (book != null) {
+                        Bookmark(
+                            docIndex,
+                            if (pages <= 1) 0.0
+                            else page.toDouble() / (pages - 1),
+                            currentBookmarkLabel(),
+                            System.currentTimeMillis()
+                        )
+                    } else {
+                        Bookmark(
+                            imagePage, 0.0,
+                            currentBookmarkLabel(),
+                            System.currentTimeMillis()
+                        )
+                    }
+                    marks.add(mark)
+                    marks.sortWith(compareBy({ it.doc }, { it.fraction }))
+                    saveBookmarks(file, marks)
+                    Toast.makeText(
+                        this, "しおりを挟みました", Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    val mark = marks[which - 1]
+                    if (book != null) {
+                        pendingFragment = null
+                        pendingFraction = mark.fraction
+                        loadDoc(mark.doc)
+                    } else {
+                        imagePage = mark.doc
+                        renderImagePage()
+                    }
+                }
+            }
+            .setNegativeButton("やめる", null)
+            .create()
+        dialog.show()
+        // Long-press a bookmark to remove it.
+        dialog.listView?.setOnItemLongClickListener { _, _, position, _ ->
+            if (position == 0) return@setOnItemLongClickListener false
+            val mark = marks[position - 1]
+            AlertDialog.Builder(this)
+                .setTitle("しおりを外す")
+                .setMessage(mark.label)
+                .setPositiveButton("外す") { _, _ ->
+                    marks.removeAt(position - 1)
+                    saveBookmarks(file, marks)
+                    dialog.dismiss()
+                    showBookmarks()
+                }
+                .setNegativeButton("やめる", null)
+                .show()
+            true
+        }
+        if (marks.isNotEmpty()) {
+            Toast.makeText(
+                this, "しおりの長押しで外せます", Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     private fun showSettings() {
         val snapshot = listOf(
             settings.orientation, settings.fontSpec,
@@ -673,7 +961,13 @@ abstract class ReaderActivityBase : Activity() {
             settings.marginDp.toString(),
             settings.rubyPercent.toString(),
             settings.bold.toString(),
-            settings.chapterBreak.toString()
+            settings.chapterBreak.toString(),
+            settings.paragraphSpacingEm.toString(),
+            settings.followBookFont.toString(),
+            settings.followBookSize.toString(),
+            settings.followBookLetter.toString(),
+            settings.followBookLine.toString(),
+            settings.followBookParagraph.toString()
         )
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -703,8 +997,31 @@ abstract class ReaderActivityBase : Activity() {
             orientRow.addView(chip)
         }
         layout.addView(orientRow)
+        // The book's layout first: each item follows the
+        // book until the user chooses otherwise; touching
+        // a value turns following off for that item.
+        fun followRow(
+            title: String, get: () -> Boolean, set: (Boolean) -> Unit
+        ) {
+            layout.addView(label(title))
+            val row = WrapBar(this)
+            val chips = mutableListOf<Button>()
+            for ((value, text) in listOf(true to "本に従う", false to "自分で決める")) {
+                val chip = Ui.chip(this, text, get() == value) {
+                    set(value)
+                    chips.forEach { c -> Ui.styleChip(c, c.text == text) }
+                }
+                chips.add(chip)
+                row.addView(chip)
+            }
+            layout.addView(row)
+        }
         // Font.
-        layout.addView(label("書体"))
+        followRow(
+            "書体",
+            { settings.followBookFont },
+            { settings.followBookFont = it }
+        )
         layout.addView(Ui.actionButton(this, ReaderFonts.labelOf(settings.fontSpec)).apply {
             setOnClickListener { showFontPicker() }
         })
@@ -735,16 +1052,44 @@ abstract class ReaderActivityBase : Activity() {
             })
             layout.addView(row)
         }
-        stepper("文字サイズ", { "${settings.textSizeSp.toInt()} sp" }) { d ->
+        followRow(
+            "文字サイズ",
+            { settings.followBookSize },
+            { settings.followBookSize = it }
+        )
+        stepper("文字サイズの値", { "${settings.textSizeSp.toInt()} sp" }) { d ->
+            settings.followBookSize = false
             settings.textSizeSp = (settings.textSizeSp + d).coerceIn(13f, 34f)
         }
-        stepper("文字間", { "%.2f em".format(settings.letterSpacingEm) }) { d ->
+        followRow(
+            "文字間",
+            { settings.followBookLetter },
+            { settings.followBookLetter = it }
+        )
+        stepper("文字間の値", { "%.2f em".format(settings.letterSpacingEm) }) { d ->
+            settings.followBookLetter = false
             settings.letterSpacingEm =
                 (settings.letterSpacingEm + d * 0.02f).coerceIn(0f, 0.4f)
         }
-        stepper("行間", { "%.2f".format(settings.lineHeight) }) { d ->
+        followRow(
+            "行間",
+            { settings.followBookLine },
+            { settings.followBookLine = it }
+        )
+        stepper("行間の値", { "%.2f".format(settings.lineHeight) }) { d ->
+            settings.followBookLine = false
             settings.lineHeight =
                 (settings.lineHeight + d * 0.1f).coerceIn(1.3f, 2.6f)
+        }
+        followRow(
+            "段落間",
+            { settings.followBookParagraph },
+            { settings.followBookParagraph = it }
+        )
+        stepper("段落間の値", { "%.2f em".format(settings.paragraphSpacingEm) }) { d ->
+            settings.followBookParagraph = false
+            settings.paragraphSpacingEm =
+                (settings.paragraphSpacingEm + d * 0.1f).coerceIn(0f, 2f)
         }
         stepper("余白", { "${settings.marginDp} dp" }) { d ->
             settings.marginDp = (settings.marginDp + d * 4).coerceIn(4, 64)
@@ -785,6 +1130,12 @@ abstract class ReaderActivityBase : Activity() {
                 settings.rubyPercent = snapshot[6].toInt()
                 settings.bold = snapshot[7].toBoolean()
                 settings.chapterBreak = snapshot[8].toBoolean()
+                settings.paragraphSpacingEm = snapshot[9].toFloat()
+                settings.followBookFont = snapshot[10].toBoolean()
+                settings.followBookSize = snapshot[11].toBoolean()
+                settings.followBookLetter = snapshot[12].toBoolean()
+                settings.followBookLine = snapshot[13].toBoolean()
+                settings.followBookParagraph = snapshot[14].toBoolean()
                 reloadDoc()
             }
             .show()
@@ -809,6 +1160,7 @@ abstract class ReaderActivityBase : Activity() {
                     startActivityForResult(intent, REQUEST_FONT)
                 } else {
                     settings.fontSpec = spec
+                    settings.followBookFont = false
                     reloadDoc()
                 }
             }

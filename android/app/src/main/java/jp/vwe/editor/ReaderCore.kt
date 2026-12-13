@@ -88,6 +88,35 @@ class ReaderSettings private constructor(private val store: Prefs.Store) {
         get() = store.getBoolean("bold", false)
         set(v) = store.edit().putBoolean("bold", v).apply()
 
+    /** Space after each paragraph, in em. */
+    var paragraphSpacingEm: Float
+        get() = store.getFloat("paragraph", 0f)
+        set(v) = store.edit().putFloat("paragraph", v).apply()
+
+    // The book's own layout first (YNGMT, 2026-12-14):
+    // each of these starts by following the book, and
+    // the reader's own value applies only once the user
+    // turns following off for that item.
+    var followBookFont: Boolean
+        get() = store.getBoolean("follow_font", true)
+        set(v) = store.edit().putBoolean("follow_font", v).apply()
+
+    var followBookSize: Boolean
+        get() = store.getBoolean("follow_size", true)
+        set(v) = store.edit().putBoolean("follow_size", v).apply()
+
+    var followBookLetter: Boolean
+        get() = store.getBoolean("follow_letter", true)
+        set(v) = store.edit().putBoolean("follow_letter", v).apply()
+
+    var followBookLine: Boolean
+        get() = store.getBoolean("follow_line", true)
+        set(v) = store.edit().putBoolean("follow_line", v).apply()
+
+    var followBookParagraph: Boolean
+        get() = store.getBoolean("follow_paragraph", true)
+        set(v) = store.edit().putBoolean("follow_paragraph", v).apply()
+
     /** Start h1 chapters on a fresh page. */
     var chapterBreak: Boolean
         get() = store.getBoolean("chapter_break", true)
@@ -146,19 +175,48 @@ object ReaderFonts {
 object ReaderCss {
 
     /**
-     * The injected stylesheet. The reader's settings win
-     * over the book's own CSS for the things the reader
-     * promises to control — font, size, spacing, bold,
-     * ruby size, figure fit, chapter titles — because
-     * those are exactly the gaps YNGMT found in Kinoppy
-     * (item 216). Everything else of the book's styling
-     * stands.
+     * The injected stylesheet. The book's own layout is
+     * shown first (YNGMT, 2026-12-14): font, size,
+     * letter spacing, line height and paragraph spacing
+     * follow the book until the user turns following
+     * off for that item, and only then does the reader's
+     * value win. The base values below are not
+     * !important, so a book that specifies its own
+     * layout keeps it, while a converted text with no
+     * styling of its own still reads properly. Ruby
+     * size, figure fit and chapter titles stay under
+     * the reader's control — the gaps YNGMT found in
+     * Kinoppy (item 216).
      */
     fun css(settings: ReaderSettings, vertical: Boolean): String {
         val writingMode = if (vertical) "vertical-rl" else "horizontal-tb"
         val weight = if (settings.bold) 700 else 400
         val chapterBreak = if (settings.chapterBreak)
             "break-before: column; -webkit-column-break-before: always;" else ""
+        val fontRule = if (settings.followBookFont)
+            "font-family: 'SReaderFont', 'SReaderFallback', serif;"
+        else
+            "font-family: 'SReaderFont', 'SReaderFallback', serif !important;"
+        val fontAllRule = if (settings.followBookFont) ""
+        else "body * { font-family: 'SReaderFont', 'SReaderFallback', serif !important; }"
+        val sizeRule = if (settings.followBookSize)
+            "font-size: 19px;"
+        else
+            "font-size: ${settings.textSizeSp}px !important;"
+        val lineRule = if (settings.followBookLine)
+            "line-height: 1.9;"
+        else
+            "line-height: ${settings.lineHeight} !important;"
+        val letterRule = if (settings.followBookLetter)
+            ""
+        else
+            "letter-spacing: ${settings.letterSpacingEm}em !important;"
+        val headingImportant =
+            if (settings.followBookSize) "" else " !important"
+        val paragraphRule = if (settings.followBookParagraph)
+            ""
+        else
+            "p { margin-block-end: ${settings.paragraphSpacingEm}em !important; }"
         return """
 @font-face {
   font-family: 'SReaderFont';
@@ -184,24 +242,23 @@ body {
   box-sizing: border-box;
   background: #ffffff;
   color: #000000;
-  font-family: 'SReaderFont', 'SReaderFallback', serif !important;
-  font-size: ${settings.textSizeSp}px !important;
+  $fontRule
+  $sizeRule
   font-weight: $weight;
-  line-height: ${settings.lineHeight} !important;
-  letter-spacing: ${settings.letterSpacingEm}em;
+  $lineRule
+  $letterRule
   line-break: strict;
   word-break: normal;
   text-align: justify;
   font-synthesis-style: none;
   -webkit-text-size-adjust: 100%;
 }
-body * {
-  font-family: 'SReaderFont', 'SReaderFallback', serif !important;
-}
+$fontAllRule
 p {
-  margin: 0;
+  margin-block: 0;
   text-indent: 1em;
 }
+$paragraphRule
 p.no-indent, li p, blockquote p, td p, th p { text-indent: 0; }
 rt {
   font-size: ${settings.rubyPercent}% !important;
@@ -216,9 +273,9 @@ h1, h2, h3, h4, h5, h6 {
   break-inside: avoid;
   break-after: avoid;
 }
-h1 { font-size: 1.5em !important; $chapterBreak }
-h2 { font-size: 1.3em !important; }
-h3 { font-size: 1.15em !important; }
+h1 { font-size: 1.5em$headingImportant; $chapterBreak }
+h2 { font-size: 1.3em$headingImportant; }
+h3 { font-size: 1.15em$headingImportant; }
 img, svg, video {
   max-inline-size: 100%;
   max-block-size: 100%;
@@ -362,8 +419,12 @@ a { color: #000000; text-decoration: underline; }
             "media-src https://scriptorium.local data:\">" +
             "<style>" + css(settings, vertical) + "</style>" +
             "<script>" + script(marginPx) + "</script>"
+        val headStart = Regex("(?is)<head\b[^>]*>").find(out)
         val headEnd = out.indexOf("</head>", ignoreCase = true)
-        out = if (headEnd >= 0) {
+        out = if (headStart != null) {
+            val at = headStart.range.last + 1
+            out.substring(0, at) + head + out.substring(at)
+        } else if (headEnd >= 0) {
             out.substring(0, headEnd) + head + out.substring(headEnd)
         } else {
             val bodyStart = Regex("(?is)<body\\b[^>]*>").find(out)

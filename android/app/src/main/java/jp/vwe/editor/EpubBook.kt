@@ -186,7 +186,8 @@ class EpubBook private constructor(
             val fixedLayout: Boolean,
             val navPath: String?,
             val ncxPath: String?,
-            val opfDir: String
+            val opfDir: String,
+            val coverPath: String?
         )
 
         private fun parseOpf(bytes: ByteArray, opfPath: String): Opf {
@@ -195,6 +196,7 @@ class EpubBook private constructor(
             var creator = ""
             var fixed = false
             var progression: String? = null
+            var coverId: String? = null
             val manifest = mutableMapOf<String, Pair<String, String>>()
             val spineIds = mutableListOf<String>()
             val p = parser(bytes)
@@ -213,6 +215,9 @@ class EpubBook private constructor(
                                         name == "rendition:layout") &&
                                     content == "pre-paginated"
                                 ) fixed = true
+                                if (name == "cover" && !content.isNullOrEmpty()) {
+                                    coverId = content
+                                }
                             }
                             "item" -> {
                                 val id = p.getAttributeValue(null, "id") ?: ""
@@ -259,12 +264,20 @@ class EpubBook private constructor(
                 .map { resolve(it) }
             var navPath: String? = null
             var ncxPath: String? = null
+            var coverPath: String? = null
             for ((_, hrefProps) in manifest) {
                 val (href, props) = hrefProps
                 if ("nav" in props.split(' ')) navPath = resolve(href)
                 if (href.endsWith(".ncx", ignoreCase = true)) ncxPath = resolve(href)
+                if ("cover-image" in props.split(' ')) coverPath = resolve(href)
             }
-            return Opf(title, creator, spine, progression, fixed, navPath, ncxPath, opfDir)
+            if (coverPath == null && coverId != null) {
+                manifest[coverId]?.first?.let { coverPath = resolve(it) }
+            }
+            return Opf(
+                title, creator, spine, progression, fixed,
+                navPath, ncxPath, opfDir, coverPath
+            )
         }
 
         /** The book's own CSS declaring vertical writing,
@@ -369,6 +382,30 @@ class EpubBook private constructor(
                 }
             }
             return emptyList()
+        }
+
+        /** Cover image bytes for the shelf, read without
+         *  opening the book; null when the book names no
+         *  cover. */
+        fun coverBytes(file: File): ByteArray? {
+            val zip = try {
+                ZipFile(file)
+            } catch (e: Exception) {
+                return null
+            }
+            return try {
+                val container = readZip(zip, "META-INF/container.xml")
+                    ?: return null
+                val opfPath = parseContainer(container) ?: return null
+                val opfBytes = readZip(zip, opfPath) ?: return null
+                val opf = parseOpf(opfBytes, opfPath)
+                val cover = opf.coverPath ?: return null
+                readZip(zip, cover)
+            } catch (e: Exception) {
+                null
+            } finally {
+                try { zip.close() } catch (e: Exception) { }
+            }
         }
 
         /** Resolve "." and ".." segments in an archive path. */
