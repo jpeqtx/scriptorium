@@ -57,10 +57,7 @@ class CollectionActivity : Activity() {
         }
         root.addView(poemView)
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        nav.addView(Button(this).apply {
-            text = "＜ 前"
-            setTextColor(Color.BLACK)
-            background = null
+        nav.addView(Ui.barButton(this, "＜ 前").apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { turn(-1) }
         })
@@ -71,10 +68,7 @@ class CollectionActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f)
         }
         nav.addView(pageView)
-        nav.addView(Button(this).apply {
-            text = if (PoemBlocks.horizontal(this@CollectionActivity)) "縦書き" else "横書き"
-            setTextColor(Color.BLACK)
-            background = null
+        nav.addView(Ui.barButton(this, if (PoemBlocks.horizontal(this@CollectionActivity)) "縦書き" else "横書き").apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
                 val next = !PoemBlocks.horizontal(this@CollectionActivity)
@@ -85,17 +79,11 @@ class CollectionActivity : Activity() {
                 poemView.invalidate()
             }
         })
-        nav.addView(Button(this).apply {
-            text = "戻る"
-            setTextColor(Color.BLACK)
-            background = null
+        nav.addView(Ui.barButton(this, "戻る").apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { finish() }
         })
-        nav.addView(Button(this).apply {
-            text = "次 ＞"
-            setTextColor(Color.BLACK)
-            background = null
+        nav.addView(Ui.barButton(this, "次 ＞").apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { turn(1) }
         })
@@ -104,10 +92,7 @@ class CollectionActivity : Activity() {
         // screen: reading one by one and viewing the set
         // as a whole used to be separate trips back to
         // the poem list (nav audit 2026-11-28).
-        root.addView(Button(this).apply {
-            text = "連作で鑑賞"
-            setTextColor(Color.BLACK)
-            background = null
+        root.addView(Ui.barButton(this, "連作で鑑賞").apply {
             setOnClickListener {
                 val i = Intent(
                     this@CollectionActivity, PoemPreviewActivity::class.java

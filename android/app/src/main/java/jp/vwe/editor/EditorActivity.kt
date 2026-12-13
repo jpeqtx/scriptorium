@@ -203,17 +203,12 @@ class EditorActivity : Activity() {
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private fun barButton(label: String): Button = Button(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        background = null
-        // Slim bars: the stock button minimum height (48dp) wasted a
-        // large strip of the writing area on both bars (YNGMT, 0.3.1).
-        minHeight = 0
-        minimumHeight = 0
-        setPadding(dp(10), dp(1), dp(10), dp(1))
-    }
+    // The editor's bar button is the standard every other
+    // screen now shares (Ui.barButton, UI unification
+    // 2026-12-14): slim bars, because the stock button
+    // minimum height (48dp) wasted a large strip of the
+    // writing area on both bars (YNGMT, 0.3.1).
+    private fun barButton(label: String): Button = Ui.barButton(this, label)
 
     private fun rule(heightDp: Int, color: Int = Color.BLACK): View = View(this).apply {
         setBackgroundColor(color)
@@ -526,6 +521,9 @@ class EditorActivity : Activity() {
         loadDisplayPrefs()
         applyDisplaySettings()
         hEditor.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                hLastDownX = ev.x; hLastDownY = ev.y
+            }
             if (zenMode) {
                 // Zen in horizontal writing: a two-finger tap asks for
                 // the pulldown menu, same as in vertical writing.
@@ -551,6 +549,29 @@ class EditorActivity : Activity() {
                 handleHorizontalScrollTouch(ev)
             } else {
                 false
+            }
+        }
+        // Long press in horizontal writing opens the same edit
+        // menu as in vertical writing (2026-12-14, YNGMT): the
+        // run of like characters under the finger is selected
+        // first, then the menu offers copy / cut / paste /
+        // select-all. Returning true keeps the platform's own
+        // selection toolbar from appearing instead. In Zen
+        // mode a long press asks for the pulldown menu, as in
+        // vertical writing; reading mode keeps the platform's
+        // long press.
+        hEditor.setOnLongClickListener {
+            when {
+                zenMode -> {
+                    showZenMenu()
+                    true
+                }
+                readingMode -> false
+                else -> {
+                    selectRunHorizontal(hLastDownX, hLastDownY)
+                    showHorizontalEditMenu()
+                    true
+                }
             }
         }
 
@@ -1036,6 +1057,41 @@ class EditorActivity : Activity() {
 
     private fun currentText(): String =
         if (vertical) vEditor.editable.toString() else hEditor.text.toString()
+
+    /** Share the manuscript itself as a .txt file through
+     *  the system share sheet, so Bluetooth (and any other
+     *  file receiver) can be chosen as the destination
+     *  (spec item 212). The current text is shared as it
+     *  stands, unsaved edits included; the file goes
+     *  through the app cache and a FileProvider, so
+     *  nothing is left in the user's folders by sharing
+     *  alone. A .md manuscript is sent as .txt too: the
+     *  point is a plain text file the other side can open
+     *  anywhere. */
+    private fun shareManuscriptTxt() {
+        try {
+            val rawName = currentFile?.name
+                ?: currentUri?.let { displayNameFor(it) }
+                ?: "無題"
+            val base = rawName.substringBeforeLast('.', rawName)
+                .replace('/', '_').replace('\\', '_')
+                .ifEmpty { "無題" }
+            val dir = java.io.File(cacheDir, "share").apply { mkdirs() }
+            val file = java.io.File(dir, "$base.txt")
+            file.writeText(currentText(), Charsets.UTF_8)
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                this, "jp.vwe.editor.fileprovider", file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, ".txtで共有"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "共有できませんでした", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     /** Code points excluding CR/LF — the same rule as Counts. */
     private fun countNonNewline(s: CharSequence, from: Int, to: Int): Int {
@@ -1636,23 +1692,24 @@ class EditorActivity : Activity() {
         menu.menu.add(0, 5, 4, "書体")
         menu.menu.add(0, 6, 5, "文字コード")
         menu.menu.add(0, 7, 6, "EPUB")
-        menu.menu.add(0, 8, 7, "アウトライン")
-        menu.menu.add(0, 9, 8, "シナリオチェック")
-        menu.menu.add(0, 10, 9, "リンク・用語")
-        menu.menu.add(0, 11, 10, "プレビュー")
-        menu.menu.add(0, 12, 11, if (scenarioMode) "シナリオモード（入）" else "シナリオモード")
-        menu.menu.add(0, 13, 12, "プロジェクト")
-        menu.menu.add(0, 14, 13, "カードDB")
-        menu.menu.add(0, 15, 14, "文献管理")
-        menu.menu.add(0, 16, 15, "監視")
-        menu.menu.add(0, 17, 16, "次の場面を作る")
-        menu.menu.add(0, 19, 17, "前の場面")
-        menu.menu.add(0, 20, 18, "次の場面")
-        menu.menu.add(0, 21, 19, "電卓")
-        menu.menu.add(0, 22, 20, "短歌・俳句・川柳")
-        menu.menu.add(0, 23, 21, "日記")
-        menu.menu.add(0, 24, 22, "予定")
-        menu.menu.add(0, 18, 23, "新規作成")
+        menu.menu.add(0, 25, 7, ".txtで共有")
+        menu.menu.add(0, 8, 8, "アウトライン")
+        menu.menu.add(0, 9, 9, "シナリオチェック")
+        menu.menu.add(0, 10, 10, "リンク・用語")
+        menu.menu.add(0, 11, 11, "プレビュー")
+        menu.menu.add(0, 12, 12, if (scenarioMode) "シナリオモード（入）" else "シナリオモード")
+        menu.menu.add(0, 13, 13, "プロジェクト")
+        menu.menu.add(0, 14, 14, "カードDB")
+        menu.menu.add(0, 15, 15, "文献管理")
+        menu.menu.add(0, 16, 16, "監視")
+        menu.menu.add(0, 17, 17, "次の場面を作る")
+        menu.menu.add(0, 19, 18, "前の場面")
+        menu.menu.add(0, 20, 19, "次の場面")
+        menu.menu.add(0, 21, 20, "電卓")
+        menu.menu.add(0, 22, 21, "短歌・俳句・川柳")
+        menu.menu.add(0, 23, 22, "日記")
+        menu.menu.add(0, 24, 23, "予定")
+        menu.menu.add(0, 18, 24, "新規作成")
         menu.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> toggleSearchBar()
@@ -1662,6 +1719,7 @@ class EditorActivity : Activity() {
                 5 -> openSettings("font")
                 6 -> showEncodingDialog()
                 7 -> showEpubDialog()
+                25 -> shareManuscriptTxt()
                 8 -> showOutline()
                 9 -> showScenarioCheck()
                 10 -> showLinks()
@@ -2217,11 +2275,16 @@ class EditorActivity : Activity() {
     // pass to the platform untouched until a drag
     // leaves the touch slop vertically, at which point
     // the platform's gesture is cancelled and the drag
-    // scrolls, with a fling on release. Taps and the
-    // long-press selection stay the platform's own.
+    // scrolls, with a fling on release. Taps stay the
+    // platform's own; the long press opens the same edit
+    // menu as in vertical writing (2026-12-14, YNGMT).
     private var hTouchScrolling = false
     private var hTouchDownX = 0f
     private var hTouchDownY = 0f
+    // Where the current touch went down, for the long-press
+    // edit menu (the long-click listener gets no coordinates).
+    private var hLastDownX = 0f
+    private var hLastDownY = 0f
     private var hTouchLastY = 0f
     private var hVelTracker: VelocityTracker? = null
     private var hFlingRunnable: Runnable? = null
@@ -2843,6 +2906,60 @@ class EditorActivity : Activity() {
 
     private fun auxSelectAll() {
         if (vertical) vEditor.selectAll() else hEditor.selectAll()
+    }
+
+    /** The same character classes as the vertical editor's
+     *  run selection, so a long press selects the same span
+     *  in both orientations. */
+    private fun charClassHorizontal(ch: Char): Int = when {
+        ch == '\n' || ch == ' ' || ch == '　' || ch == '\t' -> 0
+        ch in 'ぁ'..'ゖ' -> 1
+        ch in 'ァ'..'ヶ' || ch == 'ー' -> 2
+        ch in '一'..'鿿' || ch in '㐀'..'䶿' ||
+            ch == '々' || ch in 'ゝ'..'ゞ' || ch in '〱'..'〵' -> 3
+        ch.isLetterOrDigit() -> 4
+        else -> 5
+    }
+
+    /** Select the run of like characters under the point, as
+     *  the vertical editor does before showing its menu. */
+    private fun selectRunHorizontal(x: Float, y: Float) {
+        val t = hEditor.text
+        if (t.isEmpty()) return
+        val pos = hEditor.getOffsetForPosition(x, y)
+        val p0 = pos.coerceIn(0, t.length - 1)
+        val cls = charClassHorizontal(t[p0])
+        if (cls == 0) return
+        var s0 = p0
+        while (s0 > 0 && charClassHorizontal(t[s0 - 1]) == cls) s0--
+        var e0 = p0 + 1
+        while (e0 < t.length && charClassHorizontal(t[e0]) == cls) e0++
+        hEditor.setSelection(s0, e0)
+    }
+
+    /** The vertical editor's long-press edit menu, for
+     *  horizontal writing: same items, same enabled
+     *  conditions, same actions as the auxiliary row. */
+    private fun showHorizontalEditMenu() {
+        val (ss, se) = currentSelRange()
+        val hasSel = ss != se
+        val cm = clipboardManager()
+        val hasClip = cm.hasPrimaryClip() && (cm.primaryClip?.itemCount ?: 0) > 0
+        val menu = PopupMenu(this, hEditor)
+        menu.menu.add(0, 1, 0, "コピー").isEnabled = hasSel
+        menu.menu.add(0, 2, 0, "切り取り").isEnabled = hasSel
+        menu.menu.add(0, 3, 0, "貼り付け").isEnabled = hasClip
+        menu.menu.add(0, 4, 0, "全選択").isEnabled = hEditor.text.isNotEmpty()
+        menu.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> auxCopy()
+                2 -> auxCut()
+                3 -> auxPaste()
+                4 -> auxSelectAll()
+            }
+            true
+        }
+        menu.show()
     }
 
     private fun auxTab() {

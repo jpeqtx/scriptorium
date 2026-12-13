@@ -140,57 +140,27 @@ class TerminalActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@TerminalActivity).apply {
-                text = "ターミナル"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@TerminalActivity).apply {
-                text = "SSH設定"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@TerminalActivity, "ターミナル"))
+            addView(Ui.barButton(this@TerminalActivity, "SSH設定").apply {
                 setOnClickListener { showSshSettings() }
             })
-            addView(Button(this@TerminalActivity).apply {
-                text = "非対応コマンド"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@TerminalActivity, "非対応コマンド").apply {
                 setOnClickListener { showUnsupported() }
             })
-            addView(Button(this@TerminalActivity).apply {
-                text = "切替"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@TerminalActivity, "切替").apply {
                 setOnClickListener { showSwitcher() }
             })
-            addView(Button(this@TerminalActivity).apply {
-                text = "出力"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@TerminalActivity, "出力").apply {
                 setOnClickListener { showOutputOps() }
             })
-            addView(Button(this@TerminalActivity).apply {
-                text = "転送"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@TerminalActivity, "転送").apply {
                 setOnClickListener { showTransfer() }
             })
-            addView(Button(this@TerminalActivity).apply {
-                text = "履歴"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@TerminalActivity, "履歴").apply {
                 setOnClickListener { showHistory() }
             })
             addView(ModeNav.button(this@TerminalActivity))
-            addView(Button(this@TerminalActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@TerminalActivity))
         })
         // The mode/action row is a ScrollBar (one line,
         // sideways scroll) like the top bars: in a plain
@@ -232,7 +202,7 @@ class TerminalActivity : Activity() {
             addView(dualButton)
         })
         statusView = TextView(this).apply {
-            textSize = 13f
+            textSize = 14f
             setTextColor(grey)
             setPadding(dp(16), dp(4), dp(16), dp(4))
         }
@@ -744,27 +714,10 @@ class TerminalActivity : Activity() {
         input.text.clear()
     }
 
-    private fun plainButton(label: String): Button = Button(this).apply {
-        text = label
-        textSize = 15f
-        maxLines = 1
-        setTextColor(Color.BLACK)
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-    }
+    private fun plainButton(label: String): Button = Ui.connectionButton(this, label)
 
-    private fun modeButton(label: String, value: String): Button = Button(this).apply {
-        text = label
-        textSize = 14f
-        maxLines = 1
-        setTextColor(Color.BLACK)
-        background = null
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(8), dp(6), dp(0), dp(6)) }
-        setOnClickListener {
+    private fun modeButton(label: String, value: String): Button =
+        Ui.chip(this, label, mode == value) {
             if (mode != value) {
                 // The kind the NEXT connection takes.
                 // Sessions already open are untouched
@@ -774,7 +727,6 @@ class TerminalActivity : Activity() {
                 render()
             }
         }
-    }
 
     // Set when a connection starts; the first render that
     // finds the session connected moves the cursor into
@@ -788,12 +740,9 @@ class TerminalActivity : Activity() {
     private var lastEinkLen = -1
 
     private fun render() {
-        sshModeButton.typeface =
-            if (mode == "ssh") Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        localModeButton.typeface =
-            if (mode == "local") Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        telnetModeButton.typeface =
-            if (mode == "telnet") Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        Ui.styleChip(sshModeButton, mode == "ssh")
+        Ui.styleChip(localModeButton, mode == "local")
+        Ui.styleChip(telnetModeButton, mode == "telnet")
         if (::ctrlButton.isInitialized) {
             ctrlButton.typeface =
                 if (ctrlArmed) Typeface.DEFAULT_BOLD else Typeface.DEFAULT

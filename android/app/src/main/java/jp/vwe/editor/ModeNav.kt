@@ -35,6 +35,8 @@ object ModeNav {
         Dest("文献", BiblioActivity::class.java),
         Dest("カードDB", CardDbActivity::class.java),
         Dest("プロジェクト", ProjectActivity::class.java),
+        Dest("青空文庫リーダー", AozoraReaderActivity::class.java),
+        Dest("電子書籍リーダー", EbookReaderActivity::class.java),
         Dest("電卓", CalculatorActivity::class.java),
         Dest("モニタ", MonitorActivity::class.java)
     )
@@ -58,10 +60,8 @@ object ModeNav {
 
     /** The header button, in the same plain style as
      *  every header's ホーム button. */
-    fun button(from: Activity): Button = Button(from).apply {
-        text = "移動"
-        setTextColor(Color.BLACK)
-        background = null
-        setOnClickListener { show(from) }
-    }
+    fun button(from: Activity): Button =
+        Ui.barButton(from, "移動").apply {
+            setOnClickListener { show(from) }
+        }
 }

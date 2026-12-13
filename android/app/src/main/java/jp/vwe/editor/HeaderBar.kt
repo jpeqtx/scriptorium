@@ -1,11 +1,18 @@
 package jp.vwe.editor
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * Screen title bar (spec item 182). Every mode's header used
@@ -224,4 +231,162 @@ class ScrollBar(context: Context) : HorizontalScrollView(context) {
     override fun removeAllViews() {
         inner.removeAllViews()
     }
+}
+
+/**
+ * The shared UI parts (UI unification, 2026-12-14).
+ * Every screen used to carry its own copies of these
+ * factories, in at least four variants each; the forms
+ * below are the standard every screen now shares.
+ * Screens keep one-line wrappers under their old names
+ * where that keeps call sites untouched.
+ */
+object Ui {
+
+    val grey: Int = Color.rgb(0x77, 0x77, 0x77)
+
+    fun dp(context: Context, v: Int): Int =
+        (v * context.resources.displayMetrics.density).toInt()
+
+    private fun frame(context: Context): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(Color.WHITE)
+            setStroke(dp(context, 1), Color.BLACK)
+        }
+
+    /** Screen title in the bar: 20sp bold, weighted so it
+     *  stretches on a wide screen and scrolls with the bar
+     *  on a narrow one. */
+    fun title(context: Context, text: String): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 20f
+            setTextColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(context, 16), dp(context, 12), dp(context, 8), dp(context, 12))
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+
+    /** A button in the title bar: no background, 15sp,
+     *  slim enough not to waste writing height. */
+    fun barButton(context: Context, label: String): Button =
+        Button(context).apply {
+            text = label
+            textSize = 15f
+            maxLines = 1
+            setTextColor(Color.BLACK)
+            background = null
+            minHeight = 0
+            minimumHeight = 0
+            setPadding(dp(context, 10), dp(context, 1), dp(context, 10), dp(context, 1))
+        }
+
+    /** Go home properly: CLEAR_TOP with the show-home
+     *  extra, not a plain finish() that lands on whatever
+     *  screen opened this one. */
+    fun goHome(from: Activity) {
+        val intent = Intent(from, HomeActivity::class.java)
+        intent.putExtra(HomeActivity.EXTRA_SHOW_HOME, true)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        from.startActivity(intent)
+        from.finish()
+    }
+
+    fun homeButton(from: Activity): Button =
+        barButton(from, "ホーム").apply {
+            setOnClickListener { goHome(from) }
+        }
+
+    /** A full-width action button in the content area:
+     *  white, black frame, 16sp, left-aligned. */
+    fun actionButton(context: Context, label: String, bold: Boolean = false): Button =
+        Button(context).apply {
+            text = label
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            setPadding(dp(context, 16), dp(context, 9), dp(context, 16), dp(context, 9))
+            background = frame(context)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dp(context, 16), dp(context, 5), dp(context, 16), dp(context, 5))
+            }
+        }
+
+    /** A button in a connection row: white, black frame,
+     *  15sp, natural width, one line. */
+    fun connectionButton(context: Context, label: String): Button =
+        Button(context).apply {
+            text = label
+            textSize = 15f
+            maxLines = 1
+            setTextColor(Color.BLACK)
+            background = frame(context)
+        }
+
+    /** A selectable chip (kind / tab choice): 14sp, white
+     *  with a black frame, black with white text when
+     *  selected. Laid out in a WrapBar, never weighted. */
+    /** Restyle a chip for its selected state, for tab rows
+     *  built once and updated as the tab changes. */
+    fun styleChip(button: Button, selected: Boolean) {
+        button.setTextColor(if (selected) Color.WHITE else Color.BLACK)
+        button.background = GradientDrawable().apply {
+            setColor(if (selected) Color.BLACK else Color.WHITE)
+            setStroke(dp(button.context, 1), Color.BLACK)
+        }
+    }
+
+    fun chip(context: Context, label: String, selected: Boolean, onClick: () -> Unit): Button =
+        Button(context).apply {
+            text = label
+            textSize = 14f
+            maxLines = 1
+            styleChip(this, selected)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(dp(context, 4), dp(context, 4), dp(context, 4), dp(context, 4))
+            }
+            setOnClickListener { onClick() }
+        }
+
+    /** Empty-state / note text: 14sp grey. */
+    fun noteText(context: Context, text: String): TextView =
+        TextView(context).apply {
+            this.text = text
+            textSize = 14f
+            setTextColor(grey)
+            setPadding(dp(context, 16), dp(context, 4), dp(context, 16), dp(context, 4))
+        }
+
+    /** A section heading band: white bold text on black. */
+    fun sectionBand(context: Context, label: String): TextView =
+        TextView(context).apply {
+            text = label
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.BLACK)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(context, 16), dp(context, 6), dp(context, 16), dp(context, 6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, dp(context, 14), 0, dp(context, 6)) }
+        }
+
+    /** A heading label above a group: 14sp grey. */
+    fun headingLabel(context: Context, label: String): TextView =
+        TextView(context).apply {
+            text = label
+            textSize = 14f
+            setTextColor(grey)
+            setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 4))
+        }
 }

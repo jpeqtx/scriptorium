@@ -60,33 +60,17 @@ class OutlineActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@OutlineActivity).apply {
-                text = "アウトライン　$docName"
-                textSize = 18f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@OutlineActivity).apply {
-                text = "変換"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@OutlineActivity, "アウトライン　$docName"))
+            addView(Ui.barButton(this@OutlineActivity, "変換").apply {
                 setOnClickListener { showConvertMenu() }
             })
-            addView(Button(this@OutlineActivity).apply {
-                text = "記号"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@OutlineActivity, "記号").apply {
                 setOnClickListener {
                     showSigns = !showSigns
                     render()
                 }
             })
-            addView(Button(this@OutlineActivity).apply {
-                text = "戻る"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@OutlineActivity, "戻る").apply {
                 setOnClickListener { finishWithResult(-1) }
             })
         })
@@ -243,7 +227,7 @@ class OutlineActivity : Activity() {
                 val bc = bodyCount(i)
                 if (bc > 0) append("（本文").append(bc).append("行）")
             }
-            textSize = 17f
+            textSize = 16f
             setTextColor(Color.BLACK)
             if (level == 1) typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)

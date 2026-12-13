@@ -48,37 +48,22 @@ class ScheduleActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            titleView = TextView(this@ScheduleActivity).apply {
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            }
+            titleView = Ui.title(this@ScheduleActivity, "")
             addView(titleView)
-            addView(Button(this@ScheduleActivity).apply {
-                text = "一覧"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@ScheduleActivity, "一覧").apply {
                 setOnClickListener {
                     current = null
                     render()
                 }
             })
-            addView(Button(this@ScheduleActivity).apply {
-                text = "日記"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@ScheduleActivity, "日記").apply {
                 setOnClickListener {
                     val i = Intent(this@ScheduleActivity, DiaryActivity::class.java)
                     i.putExtra(DiaryActivity.EXTRA_DATE, LocalDate.now().toString())
                     startActivity(i)
                 }
             })
-            addView(Button(this@ScheduleActivity).apply {
-                text = "バレット"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@ScheduleActivity, "バレット").apply {
                 setOnClickListener {
                     val i = Intent(this@ScheduleActivity, BulletActivity::class.java)
                     i.putExtra(BulletActivity.EXTRA_DATE, LocalDate.now().toString())
@@ -86,12 +71,7 @@ class ScheduleActivity : Activity() {
                 }
             })
             addView(ModeNav.button(this@ScheduleActivity))
-            addView(Button(this@ScheduleActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@ScheduleActivity))
         })
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply {
@@ -100,12 +80,8 @@ class ScheduleActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
             )
         })
-        addButton = Button(this).apply {
-            setTextColor(Color.BLACK)
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.BLACK)
-            }
+        addButton = Ui.actionButton(this, "").apply {
+            gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(dp(12), dp(8), dp(12), dp(12)) }
@@ -151,7 +127,7 @@ class ScheduleActivity : Activity() {
             titleView.text = "スケジュール"
             addButton.text = "計画を追加"
             if (projects.isEmpty()) {
-                content.addView(note("計画がありません。下のボタンで追加してください"))
+                content.addView(noteText("計画がありません。下のボタンで追加してください"))
             }
             for (p in projects) {
                 val progress = ScheduleStore.projectProgress(p.tasks)
@@ -176,7 +152,7 @@ class ScheduleActivity : Activity() {
         titleView.text = project.name
         addButton.text = "作業を追加"
         if (project.tasks.isEmpty()) {
-            content.addView(note("作業がありません。下のボタンで追加してください"))
+            content.addView(noteText("作業がありません。下のボタンで追加してください"))
             return
         }
         val sorted = project.tasks.sortedWith(compareBy({ it.start }, { it.end }))
@@ -190,11 +166,11 @@ class ScheduleActivity : Activity() {
             val names = cycle.map { id ->
                 project.tasks.firstOrNull { it.id == id }?.title ?: id
             }
-            content.addView(note("依存が循環しています: ${names.joinToString(" → ")}"))
+            content.addView(noteText("依存が循環しています: ${names.joinToString(" → ")}"))
         }
         val overdue = ScheduleStore.overdue(project.tasks, LocalDate.now())
         if (overdue.isNotEmpty()) {
-            content.addView(note("期限超過: ${overdue.joinToString("、") { it.title }}"))
+            content.addView(noteText("期限超過: ${overdue.joinToString("、") { it.title }}"))
         }
         for (task in sorted) {
             val deps = task.depends.mapNotNull { id ->
@@ -214,12 +190,7 @@ class ScheduleActivity : Activity() {
         }
     }
 
-    private fun note(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     private fun rowView(title: String, sub: String): LinearLayout {
         return LinearLayout(this).apply {
@@ -227,7 +198,7 @@ class ScheduleActivity : Activity() {
             setPadding(dp(16), dp(10), dp(16), dp(10))
             addView(TextView(this@ScheduleActivity).apply {
                 text = title
-                textSize = 17f
+                textSize = 16f
                 setTextColor(Color.BLACK)
             })
             addView(TextView(this@ScheduleActivity).apply {
@@ -354,10 +325,7 @@ class ScheduleActivity : Activity() {
             val names = project.tasks.filter { it.id in depIds }.map { it.title }
             "依存: " + if (names.isEmpty()) "なし" else names.joinToString("、")
         }
-        val depButton = Button(this).apply {
-            text = depLabel()
-            setTextColor(Color.BLACK)
-            background = null
+        val depButton = Ui.barButton(this, depLabel()).apply {
             setOnClickListener {
                 val candidates = project.tasks.filter { it.id != existing?.id }
                 val checked = BooleanArray(candidates.size) {

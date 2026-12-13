@@ -487,6 +487,20 @@ class HomeActivity : Activity() {
             }
         ))
 
+        root.addView(sectionLabel("読む"))
+        root.addView(gridRow(
+            gridButton("青空文庫リーダー").apply {
+                setOnClickListener {
+                    startActivity(Intent(this@HomeActivity, AozoraReaderActivity::class.java))
+                }
+            },
+            gridButton("電子書籍リーダー").apply {
+                setOnClickListener {
+                    startActivity(Intent(this@HomeActivity, EbookReaderActivity::class.java))
+                }
+            }
+        ))
+
         root.addView(sectionLabel("ツール"))
         root.addView(gridRow(
             gridButton("USBシリアルコンソール").apply {

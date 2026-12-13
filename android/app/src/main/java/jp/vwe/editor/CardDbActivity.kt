@@ -258,21 +258,9 @@ class CardDbActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@CardDbActivity).apply {
-                text = "簡易カードDB"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
+            addView(Ui.title(this@CardDbActivity, "簡易カードDB"))
             addView(ModeNav.button(this@CardDbActivity))
-            addView(Button(this@CardDbActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@CardDbActivity))
         })
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply {
@@ -359,40 +347,12 @@ class CardDbActivity : Activity() {
             .show()
     }
 
-    private fun sectionLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.BLACK)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(0, dp(14), 0, dp(6)) }
-    }
+    private fun sectionLabel(label: String): TextView = Ui.sectionBand(this, label)
 
-    private fun plainButton(label: String, bold: Boolean = false): Button = Button(this).apply {
-        text = label
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(9), dp(16), dp(9))
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(16), dp(5), dp(16), dp(5)) }
-    }
+    private fun plainButton(label: String, bold: Boolean = false): Button =
+        Ui.actionButton(this, label, bold)
 
-    private fun noteText(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     /** True when the database is saved (or there is
      *  nothing open to save). The card screen's 保存 button
@@ -664,29 +624,16 @@ class CardDbActivity : Activity() {
         content.addView(WrapBar(this).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             for ((id, label) in listOf("list" to "一覧", "card" to "カード", "fields" to "項目", "sort" to "並べ替え", "export" to "書出")) {
-                addView(Button(this@CardDbActivity).apply {
-                    text = label
-                    textSize = 14f
-                    setTextColor(if ((id == view)) Color.WHITE else Color.BLACK)
-                    background = GradientDrawable().apply {
-                        setColor(if (id == view) Color.BLACK else Color.WHITE)
-                        setStroke(dp(1), Color.BLACK)
-                    }
-                    minWidth = 0
-                    minimumWidth = 0
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        .apply { setMargins(dp(2), 0, dp(2), 0) }
-                    setOnClickListener {
-                        when (id) {
-                            "list", "card" -> {
-                                saveAll()
-                                view = id
-                                render()
-                            }
-                            "fields" -> showFieldsMenu()
-                            "sort" -> showSortMenu()
-                            "export" -> exportCsv()
+                addView(Ui.chip(this@CardDbActivity, label, id == view) {
+                    when (id) {
+                        "list", "card" -> {
+                            saveAll()
+                            view = id
+                            render()
                         }
+                        "fields" -> showFieldsMenu()
+                        "sort" -> showSortMenu()
+                        "export" -> exportCsv()
                     }
                 })
             }
@@ -774,7 +721,7 @@ class CardDbActivity : Activity() {
             }
             row.addView(TextView(this).apply {
                 text = displayValue(r, 0).ifEmpty { "（無題）" }
-                textSize = 17f
+                textSize = 16f
                 setTextColor(Color.BLACK)
             })
             if (fields.size > 1) {
@@ -871,7 +818,7 @@ class CardDbActivity : Activity() {
                 "ref" -> {
                     bodyContainer.addView(TextView(this).apply {
                         text = displayValue(record, fi).ifEmpty { "（参照なし）" }
-                        textSize = 17f
+                        textSize = 16f
                         setTextColor(Color.BLACK)
                         setPadding(dp(16), dp(4), dp(16), dp(8))
                     })
@@ -890,7 +837,7 @@ class CardDbActivity : Activity() {
                 "formula" -> {
                     bodyContainer.addView(TextView(this).apply {
                         text = displayValue(record, fi).ifEmpty { "（計算結果なし）" }
-                        textSize = 17f
+                        textSize = 16f
                         setTextColor(Color.BLACK)
                         setPadding(dp(16), dp(4), dp(16), dp(8))
                     })
@@ -914,7 +861,7 @@ class CardDbActivity : Activity() {
                 else -> {
                     val input = EditText(this).apply {
                         setText(record[fi])
-                        textSize = 17f
+                        textSize = 16f
                         setTextColor(Color.BLACK)
                         inputType = when (field.type) {
                             "number" -> InputType.TYPE_CLASS_NUMBER or

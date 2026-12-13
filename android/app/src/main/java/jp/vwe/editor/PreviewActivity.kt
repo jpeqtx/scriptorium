@@ -45,18 +45,8 @@ class PreviewActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@PreviewActivity).apply {
-                this.text = "プレビュー　$name"
-                textSize = 18f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@PreviewActivity).apply {
-                this.text = "戻る"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@PreviewActivity, "プレビュー　$name"))
+            addView(Ui.barButton(this@PreviewActivity, "戻る").apply {
                 setOnClickListener { finish() }
             })
         })

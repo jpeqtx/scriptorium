@@ -205,16 +205,7 @@ class PoemPreviewActivity : Activity() {
     }
 
     private fun barButton(label: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            setTextColor(Color.BLACK)
-            background = null
-            minWidth = 0
-            minimumWidth = 0
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+        Ui.barButton(this, label).apply {
             setOnClickListener { onClick() }
         }
 

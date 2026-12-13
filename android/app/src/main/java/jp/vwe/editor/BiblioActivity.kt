@@ -63,18 +63,8 @@ class BiblioActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@BiblioActivity).apply {
-                text = "文献管理"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@BiblioActivity).apply {
-                text = "追加"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@BiblioActivity, "文献管理"))
+            addView(Ui.barButton(this@BiblioActivity, "追加").apply {
                 setOnClickListener {
                     // Not added to the list and not saved
                     // here: an entry used to be persisted
@@ -86,12 +76,7 @@ class BiblioActivity : Activity() {
                 }
             })
             addView(ModeNav.button(this@BiblioActivity))
-            addView(Button(this@BiblioActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@BiblioActivity))
         })
         searchInput = EditText(this).apply {
             hint = "タイトル・著者・タグで検索"
@@ -154,49 +139,15 @@ class BiblioActivity : Activity() {
 
     // ---- shared pieces ----
 
-    private fun sectionLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(14), dp(16), dp(4))
-    }
+    private fun sectionLabel(label: String): TextView = Ui.headingLabel(this, label)
 
-    private fun noteText(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 13f
-        setTextColor(grey)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     private fun plainButton(label: String, bold: Boolean = false): Button =
-        Button(this).apply {
-            text = label
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.BLACK)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(12), dp(6), dp(12), dp(6)) }
-        }
+        Ui.actionButton(this, label, bold)
 
     private fun chip(label: String, selected: Boolean, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            textSize = 14f
-            setTextColor(if (selected) Color.WHITE else Color.BLACK)
-            background = GradientDrawable().apply {
-                setColor(if (selected) Color.BLACK else Color.WHITE)
-                setStroke(dp(1), Color.BLACK)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
-            setOnClickListener { onClick() }
-        }
+        Ui.chip(this, label, selected, onClick)
 
     // ---- list ----
 
@@ -256,7 +207,7 @@ class BiblioActivity : Activity() {
                 setPadding(dp(16), dp(10), dp(16), dp(10))
                 addView(TextView(this@BiblioActivity).apply {
                     text = e.title.ifEmpty { "（無題）" }
-                    textSize = 17f
+                    textSize = 16f
                     setTextColor(Color.BLACK)
                     typeface = Typeface.DEFAULT_BOLD
                 })

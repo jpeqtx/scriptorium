@@ -71,18 +71,11 @@ class LinksActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@LinksActivity).apply {
-                text = if (manuscriptMode) "リンク・用語" else "用語辞典"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@LinksActivity).apply {
-                text = "戻る"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(
+                this@LinksActivity,
+                if (manuscriptMode) "リンク・用語" else "用語辞典"
+            ))
+            addView(Ui.barButton(this@LinksActivity, "戻る").apply {
                 setOnClickListener { finish() }
             })
         })
@@ -140,7 +133,7 @@ class LinksActivity : Activity() {
             val targets = Links.uniqueTargets(currentText)
             section("この原稿のリンク（[[${currentName}]] からの参照）")
             if (targets.isEmpty()) {
-                note("[[名前]] の形のリンクはまだありません")
+                noteText("[[名前]] の形のリンクはまだありません")
             } else {
                 for (target in targets) {
                     when (Links.resolve(target, glossaryTerms, corpus.keys)) {
@@ -169,7 +162,7 @@ class LinksActivity : Activity() {
             val withCurrent = corpusTexts + (currentName to currentText)
             val backs = Links.backlinks(withCurrent, currentName)
             if (backs.isEmpty()) {
-                note("他の原稿からの参照はありません")
+                noteText("他の原稿からの参照はありません")
             } else {
                 for ((source, line) in backs) {
                     row(source, "${line + 1}行目で参照") {
@@ -181,7 +174,7 @@ class LinksActivity : Activity() {
         section("用語辞典")
         row("用語を追加", "") { editTerm(null, "") }
         if (entries.isEmpty()) {
-            note("用語はまだありません")
+            noteText("用語はまだありません")
         } else {
             for (entry in entries.sortedBy { it.reading.ifEmpty { it.term } }) {
                 val rowView = row(
@@ -219,13 +212,8 @@ class LinksActivity : Activity() {
         })
     }
 
-    private fun note(text: String) {
-        listBox.addView(TextView(this).apply {
-            this.text = text
-            textSize = 14f
-            setTextColor(grey)
-            setPadding(dp(16), dp(4), dp(16), dp(4))
-        })
+    private fun noteText(text: String) {
+        listBox.addView(Ui.noteText(this, text))
     }
 
     private fun row(title: String, sub: String, onClick: () -> Unit): LinearLayout {

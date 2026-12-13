@@ -64,47 +64,23 @@ class MonitorActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@MonitorActivity).apply {
-                text = "MQTT監視"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@MonitorActivity).apply {
-                text = "表示"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@MonitorActivity, "MQTT監視"))
+            addView(Ui.barButton(this@MonitorActivity, "表示").apply {
                 setOnClickListener { showDisplayMenu() }
             })
-            addView(Button(this@MonitorActivity).apply {
-                text = "設定"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MonitorActivity, "設定").apply {
                 setOnClickListener { showSettings() }
             })
-            addView(Button(this@MonitorActivity).apply {
-                text = "ルール"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MonitorActivity, "ルール").apply {
                 setOnClickListener { showRules() }
             })
-            addView(Button(this@MonitorActivity).apply {
-                text = "Meshtastic"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MonitorActivity, "Meshtastic").apply {
                 setOnClickListener {
                     startActivity(Intent(this@MonitorActivity, MeshtasticActivity::class.java))
                 }
             })
             addView(ModeNav.button(this@MonitorActivity))
-            addView(Button(this@MonitorActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@MonitorActivity))
         })
         profileView = TextView(this).apply {
             textSize = 15f
@@ -120,8 +96,9 @@ class MonitorActivity : Activity() {
             setPadding(dp(16), dp(2), dp(16), dp(6))
         }
         root.addView(statusView)
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // The connection row is a ScrollBar, the same form
+        // as the terminal's mode/action row.
+        root.addView(ScrollBar(this).apply {
             addView(plainButton("接続").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { setMargins(dp(12), dp(6), dp(6), dp(6)) }
@@ -214,15 +191,7 @@ class MonitorActivity : Activity() {
         finish()
     }
 
-    private fun plainButton(label: String): Button = Button(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-    }
+    private fun plainButton(label: String): Button = Ui.connectionButton(this, label)
 
     private fun sessionOf(p: MqttProfile): MonitorSession? =
         MonitorHub.sessions["mqtt:" + p.id]
@@ -559,10 +528,7 @@ class MonitorActivity : Activity() {
         val kindBox = arrayOf("always", "contains", "regex", "json")
         val kindNames = arrayOf("すべて一致", "文字列を含む", "正規表現", "JSONの値で比較")
         var kind = "always"
-        val kindButton = Button(this).apply {
-            text = "条件: すべて一致"
-            setTextColor(Color.BLACK)
-            background = null
+        val kindButton = Ui.barButton(this, "条件: すべて一致").apply {
             setOnClickListener {
                 AlertDialog.Builder(this@MonitorActivity)
                     .setTitle("条件の種類")

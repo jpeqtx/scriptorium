@@ -34,6 +34,7 @@ class BulletActivity : Activity() {
 
     private lateinit var data: BulletStore.Data
     private lateinit var content: LinearLayout
+    private lateinit var tabBar: WrapBar
 
     private var tab = "daily" // daily | monthly | future | index | collections
     private var shownDate: LocalDate = LocalDate.now()
@@ -54,19 +55,8 @@ class BulletActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@BulletActivity).apply {
-                text = "バレットジャーナル"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@BulletActivity).apply {
-                text = "日記"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@BulletActivity, "バレットジャーナル"))
+            addView(Ui.barButton(this@BulletActivity, "日記").apply {
                 setOnClickListener {
                     val i = Intent(this@BulletActivity, DiaryActivity::class.java)
                     i.putExtra(DiaryActivity.EXTRA_DATE, shownDate.toString())
@@ -74,41 +64,22 @@ class BulletActivity : Activity() {
                 }
             })
             addView(ModeNav.button(this@BulletActivity))
-            addView(Button(this@BulletActivity).apply {
-                text = "ホーム"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@BulletActivity))
         })
-        root.addView(WrapBar(this).apply {
+        tabBar = WrapBar(this).apply {
             val tabs = listOf(
                 "daily" to "今日", "monthly" to "月", "future" to "未来",
                 "index" to "目次", "collections" to "コレクション"
             )
             for ((id, label) in tabs) {
-                addView(Button(this@BulletActivity).apply {
-                    text = label
-                    textSize = 15f
-                    setTextColor(Color.BLACK)
-                    background = GradientDrawable().apply {
-                        setColor(Color.WHITE)
-                        setStroke(dp(1), Color.BLACK)
-                    }
-                    minWidth = 0
-                    minimumWidth = 0
-                    tag = id
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        .apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
-                    setOnClickListener {
-                        tab = id
-                        if (id != "collections") openCollection = null
-                        render()
-                    }
-                })
+                addView(Ui.chip(this@BulletActivity, label, tab == id) {
+                    tab = id
+                    if (id != "collections") openCollection = null
+                    render()
+                }.apply { tag = id })
             }
-        })
+        }
+        root.addView(tabBar)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -171,40 +142,12 @@ class BulletActivity : Activity() {
         }
     }
 
-    private fun sectionLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.BLACK)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(16), dp(6), dp(16), dp(6))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(0, dp(14), 0, dp(6)) }
-    }
+    private fun sectionLabel(label: String): TextView = Ui.sectionBand(this, label)
 
-    private fun plainButton(label: String, bold: Boolean = false): Button = Button(this).apply {
-        text = label
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(9), dp(16), dp(9))
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(16), dp(5), dp(16), dp(5)) }
-    }
+    private fun plainButton(label: String, bold: Boolean = false): Button =
+        Ui.actionButton(this, label, bold)
 
-    private fun noteText(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(4), dp(16), dp(4))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     /** The Rapid Logging sign for an entry — display layer only. */
     private fun signOf(e: BulletStore.Entry): String = when {
@@ -250,7 +193,7 @@ class BulletActivity : Activity() {
                 if (e.status == BulletStore.STATUS_CANCELLED) append("（取消）")
                 if (e.status == BulletStore.STATUS_MIGRATED) append("（移行済み）")
             }
-            textSize = 17f
+            textSize = 16f
             setTextColor(if (dimmed) grey else Color.BLACK)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -276,7 +219,7 @@ class BulletActivity : Activity() {
     private fun addRow(onAdd: (String, String) -> Unit): LinearLayout {
         val input = EditText(this).apply {
             hint = "記録する"
-            textSize = 17f
+            textSize = 16f
             setTextColor(Color.BLACK)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -287,18 +230,9 @@ class BulletActivity : Activity() {
             BulletStore.KIND_EVENT to "イベント",
             BulletStore.KIND_NOTE to "メモ"
         )) {
-            kindButtons.add(Button(this).apply {
-                text = label
-                textSize = 14f
-                setTextColor(Color.BLACK)
-                background = null
-                if (kind == addKind) typeface = Typeface.DEFAULT_BOLD
-                setOnClickListener {
-                    addKind = kind
-                    kindButtons.forEach { b ->
-                        b.typeface = if (b.text == label) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    }
-                }
+            kindButtons.add(Ui.chip(this, label, kind == addKind) {
+                addKind = kind
+                kindButtons.forEach { b -> Ui.styleChip(b, b.text == label) }
             })
             kindRow.addView(kindButtons.last())
         }
@@ -310,10 +244,7 @@ class BulletActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(input)
-            addView(Button(this@BulletActivity).apply {
-                text = "追加"
-                textSize = 16f
-                setTextColor(Color.BLACK)
+            addView(Ui.connectionButton(this@BulletActivity, "追加").apply {
                 setOnClickListener {
                     val t = input.text.toString().trim()
                     if (t.isNotEmpty()) {
@@ -344,7 +275,15 @@ class BulletActivity : Activity() {
 
     // ---- render dispatch ----
 
+    private fun updateTabStyles() {
+        for (i in 0 until tabBar.childCount) {
+            val b = tabBar.getChildAt(i) as? Button ?: continue
+            Ui.styleChip(b, b.tag == tab)
+        }
+    }
+
     private fun render() {
+        updateTabStyles()
         content.removeAllViews()
         when (tab) {
             "daily" -> renderDaily()
@@ -364,10 +303,7 @@ class BulletActivity : Activity() {
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Button(this@BulletActivity).apply {
-                text = "前日"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "前日").apply {
                 setOnClickListener { shownDate = shownDate.minusDays(1); render() }
             })
             addView(TextView(this@BulletActivity).apply {
@@ -378,17 +314,11 @@ class BulletActivity : Activity() {
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@BulletActivity).apply {
-                text = "翌日"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "翌日").apply {
                 setOnClickListener { shownDate = shownDate.plusDays(1); render() }
             })
             if (shownDate != today) {
-                addView(Button(this@BulletActivity).apply {
-                    text = "今日"
-                    setTextColor(Color.BLACK)
-                    background = null
+                addView(Ui.barButton(this@BulletActivity, "今日").apply {
                     setOnClickListener { shownDate = today; render() }
                 })
             }
@@ -425,10 +355,7 @@ class BulletActivity : Activity() {
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Button(this@BulletActivity).apply {
-                text = "前月"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "前月").apply {
                 setOnClickListener { shownMonth = shownMonth.minusMonths(1); render() }
             })
             addView(TextView(this@BulletActivity).apply {
@@ -439,10 +366,7 @@ class BulletActivity : Activity() {
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@BulletActivity).apply {
-                text = "翌月"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "翌月").apply {
                 setOnClickListener { shownMonth = shownMonth.plusMonths(1); render() }
             })
         })
@@ -493,10 +417,7 @@ class BulletActivity : Activity() {
         content.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Button(this@BulletActivity).apply {
-                text = "前月"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "前月").apply {
                 setOnClickListener { futureAddMonth = futureAddMonth.minusMonths(1); render() }
             })
             addView(TextView(this@BulletActivity).apply {
@@ -506,10 +427,7 @@ class BulletActivity : Activity() {
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@BulletActivity).apply {
-                text = "翌月"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@BulletActivity, "翌月").apply {
                 setOnClickListener { futureAddMonth = futureAddMonth.plusMonths(1); render() }
             })
         })

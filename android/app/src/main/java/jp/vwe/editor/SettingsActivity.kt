@@ -43,11 +43,6 @@ class SettingsActivity : Activity() {
             setPadding(dp(8), dp(8), dp(8), dp(24))
             setBackgroundColor(Color.WHITE)
         }
-        // A way back on the screen itself (audit 2026-11-28: this
-        // screen had no back or home button at all).
-        content.addView(plainButton("戻る").apply {
-            setOnClickListener { finish() }
-        })
         buildFonts(content)
         buildDisplay(content)
         buildPoem(content)
@@ -56,8 +51,24 @@ class SettingsActivity : Activity() {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.WHITE)
             addView(content)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
         }
-        setContentView(scroll)
+        // The standard subordinate bar: title, then back at
+        // the end (UI unification, 2026-12-14).
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            addView(ScrollBar(this@SettingsActivity).apply {
+                addView(Ui.title(this@SettingsActivity, "設定"))
+                addView(Ui.barButton(this@SettingsActivity, "戻る").apply {
+                    setOnClickListener { finish() }
+                })
+            })
+            addView(scroll)
+        }
+        setContentView(root)
         // The editor's 表示 / 書体 menu items name their section:
         // land on it instead of the top of the whole screen.
         val target = when (intent.getStringExtra(EXTRA_SECTION)) {
@@ -75,28 +86,9 @@ class SettingsActivity : Activity() {
 
     // ---- shared row builders ----
 
-    private fun sectionLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.BLACK)
-        setPadding(dp(12), dp(6), dp(12), dp(6))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(8), dp(16), dp(8), dp(8)) }
-    }
+    private fun sectionLabel(label: String): TextView = Ui.sectionBand(this, label)
 
-    private fun plainButton(label: String): Button = Button(this).apply {
-        text = label
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        gravity = Gravity.CENTER
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(16), dp(4), dp(16), dp(4)) }
-    }
+    private fun plainButton(label: String): Button = Ui.actionButton(this, label)
 
     private fun checkRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit): CheckBox =
         CheckBox(this).apply {
@@ -144,12 +136,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun note(parent: LinearLayout, text: String) {
-        parent.addView(TextView(this).apply {
-            this.text = text
-            textSize = 13f
-            setTextColor(Color.DKGRAY)
-            setPadding(dp(16), dp(2), dp(16), dp(6))
-        })
+        parent.addView(Ui.noteText(this, text))
     }
 
     // ---- fonts ----

@@ -142,39 +142,18 @@ class SerialActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@SerialActivity).apply {
-                text = "USBシリアルコンソール"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@SerialActivity).apply {
-                text = "表示"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@SerialActivity, "USBシリアルコンソール"))
+            addView(Ui.barButton(this@SerialActivity, "表示").apply {
                 setOnClickListener { showDisplayOptions() }
             })
-            addView(Button(this@SerialActivity).apply {
-                text = "設定"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@SerialActivity, "設定").apply {
                 setOnClickListener { showSettings() }
             })
-            addView(Button(this@SerialActivity).apply {
-                text = "切替"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@SerialActivity, "切替").apply {
                 setOnClickListener { showSwitcher() }
             })
             addView(ModeNav.button(this@SerialActivity))
-            addView(Button(this@SerialActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@SerialActivity))
         })
         statusView = TextView(this).apply {
             textSize = 14f
@@ -182,22 +161,15 @@ class SerialActivity : Activity() {
             setPadding(dp(16), dp(6), dp(16), dp(6))
         }
         root.addView(statusView)
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(Button(this@SerialActivity).apply {
-                text = "接続"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                background = outlineBg()
+        // The connection row is a ScrollBar, the same form
+        // as the terminal's mode/action row.
+        root.addView(ScrollBar(this).apply {
+            addView(Ui.connectionButton(this@SerialActivity, "接続").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { setMargins(dp(12), dp(6), dp(6), dp(6)) }
                 setOnClickListener { connect() }
             })
-            addView(Button(this@SerialActivity).apply {
-                text = "切断"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                background = outlineBg()
+            addView(Ui.connectionButton(this@SerialActivity, "切断").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { setMargins(dp(6), dp(6), dp(6), dp(6)) }
                 setOnClickListener {
@@ -205,11 +177,7 @@ class SerialActivity : Activity() {
                     onHubUpdate()
                 }
             })
-            addView(Button(this@SerialActivity).apply {
-                text = "ログ消去"
-                textSize = 15f
-                setTextColor(Color.BLACK)
-                background = outlineBg()
+            addView(Ui.connectionButton(this@SerialActivity, "ログ消去").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { setMargins(dp(6), dp(6), dp(12), dp(6)) }
                 setOnClickListener {
@@ -294,23 +262,14 @@ class SerialActivity : Activity() {
         // Preset sends (long-press to edit).
         root.addView(WrapBar(this).apply {
             for (slot in 0 until 3) {
-                val button = Button(this@SerialActivity).apply {
-                    text = presetLabel(slot)
-                    textSize = 14f
-                    setTextColor(Color.BLACK)
-                    background = outlineBg()
-                    minWidth = 0
-                    minimumWidth = 0
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        .apply { setMargins(dp(8), dp(4), dp(8), dp(4)) }
-                    setOnClickListener {
-                        val preset = presetValue(slot)
-                        if (preset.isEmpty()) {
-                            Toast.makeText(this@SerialActivity, "長押しで定型文を編集できます", Toast.LENGTH_SHORT).show()
-                        } else {
-                            sendText(preset, withEnding = true)
-                        }
+                val button = Ui.chip(this@SerialActivity, presetLabel(slot), false) {
+                    val preset = presetValue(slot)
+                    if (preset.isEmpty()) {
+                        Toast.makeText(this@SerialActivity, "長押しで定型文を編集できます", Toast.LENGTH_SHORT).show()
+                    } else {
+                        sendText(preset, withEnding = true)
                     }
+                }.apply {
                     setOnLongClickListener {
                         editPreset(slot)
                         true
@@ -338,10 +297,7 @@ class SerialActivity : Activity() {
                 setTextColor(Color.BLACK)
             }
             addView(hexSendBox)
-            addView(Button(this@SerialActivity).apply {
-                text = "送信"
-                textSize = 16f
-                setTextColor(Color.BLACK)
+            addView(Ui.connectionButton(this@SerialActivity, "送信").apply {
                 setOnClickListener {
                     val t = sendInput.text.toString()
                     if (hexSendBox.isChecked) sendHex(t) else sendText(t, withEnding = true)

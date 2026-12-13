@@ -47,18 +47,8 @@ class ScenarioActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@ScenarioActivity).apply {
-                text = "シナリオチェック"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(Button(this@ScenarioActivity).apply {
-                text = "戻る"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@ScenarioActivity, "シナリオチェック"))
+            addView(Ui.barButton(this@ScenarioActivity, "戻る").apply {
                 setOnClickListener { finish() }
             })
         })
@@ -80,7 +70,7 @@ class ScenarioActivity : Activity() {
         // Name variants first: the most valuable warning.
         section("名前の表記ゆれ候補")
         if (report.variants.isEmpty()) {
-            note("似た名前の組み合わせはありません")
+            noteText("似た名前の組み合わせはありません")
         } else {
             for ((a, b) in report.variants) {
                 val line = report.speakers.firstOrNull { it.name == b }?.firstLine ?: 0
@@ -90,7 +80,7 @@ class ScenarioActivity : Activity() {
         section("場面と括弧の問題")
         val sceneFindings = report.findings
         if (sceneFindings.isEmpty()) {
-            note("問題は見つかりませんでした")
+            noteText("問題は見つかりませんでした")
         } else {
             for (f in sceneFindings) {
                 row("${f.line + 1}行目: ${f.label}", f.line)
@@ -98,7 +88,7 @@ class ScenarioActivity : Activity() {
         }
         section("登場人物（タップで最初のセリフへ）")
         if (report.speakers.isEmpty()) {
-            note("セリフが見つかりませんでした")
+            noteText("セリフが見つかりませんでした")
         } else {
             for (s in report.speakers.sortedByDescending { it.count }) {
                 row("${s.name}　${s.count} 行", s.firstLine)
@@ -118,13 +108,8 @@ class ScenarioActivity : Activity() {
         })
     }
 
-    private fun note(text: String) {
-        listBox.addView(TextView(this).apply {
-            this.text = text
-            textSize = 14f
-            setTextColor(Color.rgb(0x77, 0x77, 0x77))
-            setPadding(dp(16), dp(4), dp(16), dp(4))
-        })
+    private fun noteText(text: String) {
+        listBox.addView(Ui.noteText(this, text))
     }
 
     private fun row(text: String, lineIndex: Int) {

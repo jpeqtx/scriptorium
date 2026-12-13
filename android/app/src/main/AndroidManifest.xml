@@ -118,5 +118,27 @@
         <activity
             android:name=".PreviewActivity"
             android:exported="false" />
+        <activity
+            android:name=".AozoraReaderActivity"
+            android:exported="false" />
+        <activity
+            android:name=".EbookReaderActivity"
+            android:exported="true">
+            <!-- System "Open with" for e-book files (item 223):
+                 EPUB, PDF, MOBI and comic archives open in
+                 the e-book reader. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

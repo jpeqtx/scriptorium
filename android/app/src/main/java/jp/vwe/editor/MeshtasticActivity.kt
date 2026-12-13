@@ -105,48 +105,25 @@ class MeshtasticActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@MeshtasticActivity).apply {
-                text = "Meshtastic\nMQTT"
-                textSize = 20f
+            addView(Ui.title(this@MeshtasticActivity, "Meshtastic\nMQTT").apply {
                 setLineSpacing(0f, 0.8f)
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "表示"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MeshtasticActivity, "表示").apply {
                 setOnClickListener { showDisplayMenu() }
             })
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "設定"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MeshtasticActivity, "設定").apply {
                 setOnClickListener { showSettings() }
             })
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "チャンネル"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MeshtasticActivity, "チャンネル").apply {
                 setOnClickListener { showChannelSlots() }
             })
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "監視"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@MeshtasticActivity, "監視").apply {
                 setOnClickListener {
                     startActivity(Intent(this@MeshtasticActivity, MonitorActivity::class.java))
                 }
             })
             addView(ModeNav.button(this@MeshtasticActivity))
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@MeshtasticActivity))
         })
         statusView = TextView(this).apply {
             textSize = 14f
@@ -154,8 +131,9 @@ class MeshtasticActivity : Activity() {
             setPadding(dp(16), dp(6), dp(16), dp(6))
         }
         root.addView(statusView)
-        root.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        // The connection row is a ScrollBar, the same form
+        // as the terminal's mode/action row.
+        root.addView(ScrollBar(this).apply {
             addView(plainButton("接続").apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { setMargins(dp(12), dp(6), dp(6), dp(6)) }
@@ -200,8 +178,7 @@ class MeshtasticActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
             setPadding(dp(12), dp(6), dp(12), dp(6))
-            sendChannelButton = Button(this@MeshtasticActivity).apply {
-                setTextColor(Color.BLACK)
+            sendChannelButton = Ui.connectionButton(this@MeshtasticActivity, "").apply {
                 setOnClickListener { showSendChannelPicker() }
             }
             addView(sendChannelButton)
@@ -213,9 +190,7 @@ class MeshtasticActivity : Activity() {
                 )
             }
             addView(sendInput)
-            addView(Button(this@MeshtasticActivity).apply {
-                text = "送信"
-                setTextColor(Color.BLACK)
+            addView(Ui.connectionButton(this@MeshtasticActivity, "送信").apply {
                 setOnClickListener { sendCurrentText() }
             })
         }
@@ -268,15 +243,7 @@ class MeshtasticActivity : Activity() {
         finish()
     }
 
-    private fun plainButton(label: String): Button = Button(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-    }
+    private fun plainButton(label: String): Button = Ui.connectionButton(this, label)
 
     private fun render() {
         val s = MonitorHub.sessions["mesh"]
@@ -310,7 +277,7 @@ class MeshtasticActivity : Activity() {
         }
         listBox.removeAllViews()
         if (s == null) {
-            listBox.addView(note("まだ接続していません"))
+            listBox.addView(noteText("まだ接続していません"))
             return
         }
         val allRows = synchronized(s.meshRows) { ArrayList(s.meshRows) }
@@ -318,7 +285,7 @@ class MeshtasticActivity : Activity() {
         val shortNames = synchronized(s) { HashMap(s.nodeShortNames) }
         val logs = synchronized(s.logEntries) { s.logEntries.map { it.second } }
         for (line in logs.takeLast(3)) {
-            listBox.addView(note(line))
+            listBox.addView(noteText(line))
         }
         // Chronological order, oldest first — the same rule as
         // the MQTT view. The deque holds newest first, so the
@@ -328,7 +295,7 @@ class MeshtasticActivity : Activity() {
         }.reversed()
         if (rows.isEmpty()) {
             listBox.addView(
-                note(if (allRows.isEmpty()) "パケットを待っています" else "表示対象のパケットがありません")
+                noteText(if (allRows.isEmpty()) "パケットを待っています" else "表示対象のパケットがありません")
             )
         }
         for (row in rows) {
@@ -700,12 +667,7 @@ class MeshtasticActivity : Activity() {
             .show()
     }
 
-    private fun note(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 13f
-        setTextColor(grey)
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     // ---- settings ----
 

@@ -89,12 +89,7 @@ class CalculatorActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        }
+        val header = ScrollBar(this)
         modeButton = headerButton("") {
             rpnMode = !rpnMode
             Prefs.get(this).edit().putBoolean("calc_rpn", rpnMode).apply()
@@ -110,8 +105,13 @@ class CalculatorActivity : Activity() {
         }
         header.addView(degButton)
         header.addView(headerButton("C") { clearAll() })
-        header.addView(headerButton("移動") { ModeNav.show(this) })
-        header.addView(headerButton("ホーム") { goHome() })
+        header.addView(android.view.View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        header.addView(ModeNav.button(this))
+        header.addView(Ui.homeButton(this))
         root.addView(header)
 
         stackView = TextView(this).apply {
@@ -158,9 +158,6 @@ class CalculatorActivity : Activity() {
             if (unit < dp(50)) {
                 displayMain.textSize = 46f
                 stackView.textSize = 22f
-                for (i in 0 until header.childCount) {
-                    (header.getChildAt(i) as? Button)?.minHeight = dp(44)
-                }
             }
         }
         buildGrid()
@@ -168,21 +165,7 @@ class CalculatorActivity : Activity() {
     }
 
     private fun headerButton(label: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            text = label
-            textSize = 15f
-            setTextColor(Color.BLACK)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.BLACK)
-            }
-            minWidth = 0
-            minimumWidth = 0
-            minHeight = dp(54)
-            layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.MATCH_PARENT, 1f
-            ).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        Ui.barButton(this, label).apply {
             setOnClickListener { onClick() }
         }
 

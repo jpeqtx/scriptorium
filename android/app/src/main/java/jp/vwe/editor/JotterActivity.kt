@@ -60,26 +60,13 @@ class JotterActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@JotterActivity).apply {
-                text = "ジョッター"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            bundleButton = Button(this@JotterActivity).apply {
-                text = "束ねる"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@JotterActivity, "ジョッター"))
+            bundleButton = Ui.barButton(this@JotterActivity, "束ねる").apply {
                 setOnClickListener { toggleBundleMode() }
             }
             addView(bundleButton)
             addView(ModeNav.button(this@JotterActivity))
-            addView(Button(this@JotterActivity).apply {
-                text = if (pickMode) "やめる" else "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@JotterActivity, if (pickMode) "やめる" else "ホーム").apply {
                 setOnClickListener { if (pickMode) finish() else goHome() }
             })
         })
@@ -109,14 +96,8 @@ class JotterActivity : Activity() {
             setPadding(dp(16), dp(12), dp(16), dp(12))
         }
         root.addView(input)
-        root.addView(Button(this).apply {
-            text = "積む"
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                setStroke(dp(1), Color.BLACK)
-            }
+        root.addView(Ui.actionButton(this, "積む").apply {
+            gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(dp(12), dp(4), dp(12), dp(8)) }
@@ -203,20 +184,19 @@ class JotterActivity : Activity() {
     private fun render() {
         listBox.removeAllViews()
         if (bundleMode && selected.isNotEmpty()) {
-            listBox.addView(Button(this).apply {
-                text = "選んだ ${selected.size} 件を1本の原稿にする"
-                setTextColor(Color.BLACK)
-                background = null
+            listBox.addView(Ui.actionButton(
+                this, "選んだ ${selected.size} 件を1本の原稿にする"
+            ).apply {
                 setOnClickListener { bundleSelected() }
             })
         }
         val visible = JotterStore.searchIndices(jots, query)
         if (jots.isEmpty()) {
-            listBox.addView(note("まだ断片がありません。書いて「積む」を押してください"))
+            listBox.addView(noteText("まだ断片がありません。書いて「積む」を押してください"))
             return
         }
         if (visible.isEmpty()) {
-            listBox.addView(note("検索に合う断片がありません"))
+            listBox.addView(noteText("検索に合う断片がありません"))
             return
         }
         // Newest first: the stack's top is the latest fragment.
@@ -258,12 +238,7 @@ class JotterActivity : Activity() {
         }
     }
 
-    private fun note(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     private fun showActions(index: Int) {
         val jot = jots[index]

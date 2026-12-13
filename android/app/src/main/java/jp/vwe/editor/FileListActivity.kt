@@ -52,19 +52,8 @@ class FileListActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@FileListActivity).apply {
-                text = "作品一覧"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(ModeNav.button(this@FileListActivity))
-            addView(Button(this@FileListActivity).apply {
-                text = "戻る"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@FileListActivity, "作品一覧"))
+            addView(Ui.barButton(this@FileListActivity, "戻る").apply {
                 setOnClickListener { finish() }
             })
         })
@@ -188,6 +177,11 @@ class FileListActivity : Activity() {
             }
         }
 
+        if (built.size == 1) {
+            // Only the pick row: say so, and what to do next,
+            // in the same form as every other empty state.
+            add(Row.Header("空"), "作品はまだありません。「＋ 新規作成」か、端末内のファイルを開いてください")
+        }
         add(Row.New, "＋ 新規作成")
         rows = built
         list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)

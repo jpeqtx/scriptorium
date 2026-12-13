@@ -83,23 +83,9 @@ class ProjectActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@ProjectActivity).apply {
-                text = "プロジェクト"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                )
-            })
+            addView(Ui.title(this@ProjectActivity, "プロジェクト"))
             addView(ModeNav.button(this@ProjectActivity))
-            addView(Button(this@ProjectActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@ProjectActivity))
         })
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -195,32 +181,11 @@ class ProjectActivity : Activity() {
     }
 
     private fun plainButton(label: String, bold: Boolean = false): Button =
-        Button(this).apply {
-            text = label
-            textSize = 16f
-            setTextColor(Color.BLACK)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            background = null
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(dp(12), dp(6), dp(12), dp(6)) }
-        }
+        Ui.actionButton(this, label, bold)
 
-    private fun sectionLabel(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 15f
-        setTextColor(Color.BLACK)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(16), dp(14), dp(16), dp(2))
-    }
+    private fun sectionLabel(text: String): TextView = Ui.headingLabel(this, text)
 
-    private fun noteText(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 13f
-        setTextColor(grey)
-        setPadding(dp(16), dp(4), dp(16), dp(4))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     private fun divider() = android.view.View(this).apply {
         setBackgroundColor(Color.rgb(0xCC, 0xCC, 0xCC))
@@ -243,7 +208,7 @@ class ProjectActivity : Activity() {
                 setPadding(dp(16), dp(8), dp(16), dp(8))
                 addView(TextView(this@ProjectActivity).apply {
                     text = p.title.ifEmpty { "（無題のプロジェクト）" }
-                    textSize = 17f
+                    textSize = 16f
                     setTextColor(Color.BLACK)
                 })
                 val parts = mutableListOf("場面 ${p.items.size}", "人物 ${p.characters.size}", "資料 ${p.materials.size}件")

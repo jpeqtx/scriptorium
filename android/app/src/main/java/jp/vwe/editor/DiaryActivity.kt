@@ -33,7 +33,7 @@ class DiaryActivity : Activity() {
 
     private lateinit var content: LinearLayout
     private lateinit var titleView: TextView
-    private lateinit var tabRow: LinearLayout
+    private lateinit var tabRow: WrapBar
     private var entries: MutableList<DiaryStore.Entry> = mutableListOf()
     private var journals: MutableList<DiaryStore.Journal> = mutableListOf()
     private var currentJournal: String? = null // null = journal list (notebooks)
@@ -81,19 +81,8 @@ class DiaryActivity : Activity() {
             setBackgroundColor(Color.WHITE)
         }
         root.addView(ScrollBar(this).apply {
-            addView(TextView(this@DiaryActivity).apply {
-                text = "日記・研究日誌"
-                textSize = 20f
-                setTextColor(Color.BLACK)
-                typeface = Typeface.DEFAULT_BOLD
-                setPadding(dp(16), dp(12), dp(8), dp(12))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                titleView = this
-            })
-            addView(Button(this@DiaryActivity).apply {
-                text = "一覧"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.title(this@DiaryActivity, "日記・研究日誌").also { titleView = it })
+            addView(Ui.barButton(this@DiaryActivity, "一覧").apply {
                 setOnClickListener {
                     currentJournal = null
                     render()
@@ -104,51 +93,28 @@ class DiaryActivity : Activity() {
             // and the schedule are three views of the
             // same days, and used to be reachable only
             // by going home first.
-            addView(Button(this@DiaryActivity).apply {
-                text = "バレット"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@DiaryActivity, "バレット").apply {
                 setOnClickListener {
                     val i = Intent(this@DiaryActivity, BulletActivity::class.java)
                     i.putExtra(BulletActivity.EXTRA_DATE, shownDate.toString())
                     startActivity(i)
                 }
             })
-            addView(Button(this@DiaryActivity).apply {
-                text = "予定"
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@DiaryActivity, "予定").apply {
                 setOnClickListener {
                     startActivity(Intent(this@DiaryActivity, ScheduleActivity::class.java))
                 }
             })
             addView(ModeNav.button(this@DiaryActivity))
-            addView(Button(this@DiaryActivity).apply {
-                text = "ホーム"
-                setTextColor(Color.BLACK)
-                background = null
-                setOnClickListener { goHome() }
-            })
+            addView(Ui.homeButton(this@DiaryActivity))
         })
-        tabRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        tabRow = WrapBar(this).apply {
             for ((id, label) in listOf("day" to "日", "month" to "月", "year" to "年", "search" to "検索")) {
-                addView(Button(this@DiaryActivity).apply {
-                    text = label
-                    textSize = 15f
-                    setTextColor(Color.BLACK)
-                    background = GradientDrawable().apply {
-                        setColor(Color.WHITE)
-                        setStroke(dp(1), Color.BLACK)
-                    }
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                        .apply { setMargins(dp(3), dp(4), dp(3), dp(4)) }
-                    setOnClickListener {
-                        tab = id
-                        yearMonthPick = false
-                        render()
-                    }
-                })
+                addView(Ui.chip(this@DiaryActivity, label, tab == id) {
+                    tab = id
+                    yearMonthPick = false
+                    render()
+                }.apply { tag = id })
             }
         }
         root.addView(tabRow)
@@ -235,49 +201,18 @@ class DiaryActivity : Activity() {
 
     // ---- shared pieces ----
 
-    private fun sectionLabel(label: String): TextView = TextView(this).apply {
-        text = label
-        textSize = 15f
-        setTextColor(Color.WHITE)
-        setBackgroundColor(Color.BLACK)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(16), dp(6), dp(16), dp(6))
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(0, dp(14), 0, dp(6)) }
-    }
+    private fun sectionLabel(label: String): TextView = Ui.sectionBand(this, label)
 
-    private fun plainButton(label: String, bold: Boolean = false): Button = Button(this).apply {
-        text = label
-        textSize = 16f
-        setTextColor(Color.BLACK)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(9), dp(16), dp(9))
-        background = GradientDrawable().apply {
-            setColor(Color.WHITE)
-            setStroke(dp(1), Color.BLACK)
-        }
-        layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { setMargins(dp(16), dp(5), dp(16), dp(5)) }
-    }
+    private fun plainButton(label: String, bold: Boolean = false): Button =
+        Ui.actionButton(this, label, bold)
 
-    private fun noteText(text: String): TextView = TextView(this).apply {
-        this.text = text
-        textSize = 14f
-        setTextColor(grey)
-        setPadding(dp(16), dp(4), dp(16), dp(4))
-    }
+    private fun noteText(text: String): TextView = Ui.noteText(this, text)
 
     private fun stepper(label: String, prev: String, next: String, onPrev: () -> Unit, onNext: () -> Unit): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(Button(this@DiaryActivity).apply {
-                text = prev
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@DiaryActivity, prev).apply {
                 setOnClickListener { onPrev() }
             })
             addView(TextView(this@DiaryActivity).apply {
@@ -288,10 +223,7 @@ class DiaryActivity : Activity() {
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@DiaryActivity).apply {
-                text = next
-                setTextColor(Color.BLACK)
-                background = null
+            addView(Ui.barButton(this@DiaryActivity, next).apply {
                 setOnClickListener { onNext() }
             })
         }
@@ -307,7 +239,7 @@ class DiaryActivity : Activity() {
                 append(displayDate(e.date)).append(" ").append(e.time).append("　").append(e.title)
                 if (e.tags.isNotEmpty()) append("　[").append(e.tags.joinToString(", ")).append("]")
             }
-            textSize = 17f
+            textSize = 16f
             setTextColor(Color.BLACK)
         })
         if (snippet != null) {
@@ -403,7 +335,15 @@ class DiaryActivity : Activity() {
 
     // ---- views ----
 
+    private fun updateTabStyles() {
+        for (i in 0 until tabRow.childCount) {
+            val b = tabRow.getChildAt(i) as? Button ?: continue
+            Ui.styleChip(b, b.tag == tab)
+        }
+    }
+
     private fun render() {
+        updateTabStyles()
         content.removeAllViews()
         if (currentJournal == null) {
             titleView.text = "日記・研究日誌"
@@ -638,9 +578,7 @@ class DiaryActivity : Activity() {
             addView(input.apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(Button(this@DiaryActivity).apply {
-                text = "検索"
-                setTextColor(Color.BLACK)
+            addView(Ui.connectionButton(this@DiaryActivity, "検索").apply {
                 setOnClickListener {
                     searchQuery = input.text.toString().trim()
                     render()
